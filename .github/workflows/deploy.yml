@@ -1,0 +1,42 @@
+# Mỗi lần push lên nhánh main: chạy test, gắn mã phiên bản, đưa lên GitHub Pages.
+# Người dùng mở app lần sau sẽ được báo "Có phiên bản mới".
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Chuẩn bị thư mục web
+        run: |
+          mkdir _site
+          cp -r index.html style.css app.js calc.js sw.js manifest.webmanifest icons _site/
+          BUILD="$(date -u +%Y%m%d%H%M)-${GITHUB_SHA::7}"
+          sed -i "s/__BUILD__/$BUILD/g" _site/sw.js _site/app.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

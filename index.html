@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Sổ Tính</title>
+  <meta name="description" content="Ghi chú kèm máy tính: mỗi dòng là một phép tính.">
+  <meta name="theme-color" content="#2563eb">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Sổ Tính">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <button class="icon-btn" id="btn-menu" aria-label="Danh sách ghi chú">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <h1 id="note-title">Sổ Tính</h1>
+      <button class="icon-btn" id="btn-new" aria-label="Ghi chú mới">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-settings" aria-label="Cài đặt">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </header>
+
+    <main id="scroller">
+      <div id="sheet">
+        <div id="mirror" aria-hidden="true"></div>
+        <textarea id="editor" spellcheck="false" autocapitalize="sentences" autocomplete="off" autocorrect="off"
+          placeholder="Gõ phép tính, ví dụ: Tiền điện 350.000 + 20k" aria-label="Nội dung ghi chú"></textarea>
+        <div id="results"></div>
+      </div>
+    </main>
+
+    <footer class="bottom">
+      <button id="grand" class="grand" aria-label="Chép tổng trang">
+        <span>Tổng trang</span><strong id="grand-value">0</strong>
+      </button>
+      <div class="keys" id="keys">
+        <button data-op="+">+</button>
+        <button data-op="-">−</button>
+        <button data-op="×">×</button>
+        <button data-op=":">:</button>
+        <button data-ins="(">(</button>
+        <button data-ins=")">)</button>
+        <button data-ins="%">%</button>
+        <button data-ins="000">000</button>
+        <button id="btn-kbd" class="kbd" aria-label="Đổi bàn phím số / chữ">123</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="drawer-backdrop" hidden></div>
+  <aside id="drawer" aria-label="Danh sách ghi chú">
+    <div class="drawer-head">
+      <strong>Ghi chú</strong>
+      <button class="text-btn" id="btn-new-2">+ Mới</button>
+    </div>
+    <ul id="note-list"></ul>
+  </aside>
+
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Cài đặt</h2>
+      <fieldset>
+        <legend>Kiểu số</legend>
+        <label><input type="radio" name="format" value="vn"> 1.234.567,89 (Việt Nam)</label>
+        <label><input type="radio" name="format" value="us"> 1,234,567.89 (Quốc tế)</label>
+      </fieldset>
+      <div class="row">
+        <button type="button" class="text-btn" id="btn-export">Chép toàn bộ ghi chú này</button>
+      </div>
+      <div class="row">
+        <button type="button" class="text-btn danger" id="btn-delete">Xoá ghi chú này</button>
+      </div>
+      <p class="muted">Phiên bản <span id="app-version"></span> ·
+        <button type="button" class="link-btn" id="btn-check-update">Kiểm tra cập nhật</button></p>
+      <div class="dialog-actions"><button class="primary">Xong</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
