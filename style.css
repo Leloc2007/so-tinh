@@ -12,10 +12,11 @@
   --fs: 17px;
   --lh: 28px;
   --pad: 16px;
-  color-scheme: light dark;
+  color-scheme: light;
 }
+/* Giao diện tối: theo máy (mặc định), hoặc người dùng chọn "Tối" trong Cài đặt */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #121212;
     --surface: #1c1c1e;
     --text: #f2f2f2;
@@ -25,7 +26,20 @@
     --accent-soft: #1a2540;
     --total: #34d399;
     --danger: #f87171;
+    color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+  --bg: #121212;
+  --surface: #1c1c1e;
+  --text: #f2f2f2;
+  --muted: #9a9a9a;
+  --line: #2c2c2e;
+  --accent: #6ea0ff;
+  --accent-soft: #1a2540;
+  --total: #34d399;
+  --danger: #f87171;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -149,6 +163,48 @@ fieldset label { display: flex; gap: 10px; align-items: center; padding: 6px 0; 
 .muted { color: var(--muted); font-size: 14px; }
 .dialog-actions { display: flex; justify-content: flex-end; }
 .primary { border: 0; border-radius: 10px; padding: 10px 20px; background: var(--accent); color: #fff; font-weight: 600; }
+
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg legend { margin-bottom: 4px; }
+.seg label {
+  flex: 1; justify-content: center; padding: 8px 6px; border: 1px solid var(--line); border-radius: 10px;
+  font-size: 15px; white-space: nowrap;
+}
+.seg label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+
+/* Gợi ý cài đặt */
+.install-banner {
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px;
+  background: var(--accent-soft); border-bottom: 1px solid var(--line);
+}
+.install-banner[hidden] { display: none; }
+.install-banner img { width: 36px; height: 36px; border-radius: 9px; }
+.ib-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.ib-text strong { font-size: 14px; }
+.ib-text span { font-size: 12.5px; color: var(--muted); }
+.ib-install { border: 0; border-radius: 999px; padding: 7px 14px; background: var(--accent); color: #fff; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.ib-close { border: 0; background: none; color: var(--muted); font-size: 22px; width: 32px; height: 32px; line-height: 1; }
+.row[hidden] { display: none; }
+
+/* Hướng dẫn */
+dialog.help { width: min(560px, 94vw); max-height: 86dvh; }
+.help h3 { font-size: 16px; margin: 18px 0 6px; color: var(--accent); }
+.help p, .help li { font-size: 15px; line-height: 1.5; margin: 4px 0; }
+.help ul { padding-left: 20px; margin: 4px 0; }
+.help table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.help td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.help td:last-child { text-align: right; color: var(--muted); }
+.help code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; white-space: nowrap;
+}
+.help .dialog-actions, #install-guide .dialog-actions { justify-content: space-between; margin-top: 16px; align-items: center; }
+#install-guide .dialog-actions { justify-content: flex-end; }
+.guide[hidden] { display: none; }
+.guide ol { padding-left: 22px; }
+.guide li { margin: 8px 0; line-height: 1.45; }
+.sym { display: inline-block; padding: 0 4px; border: 1px solid var(--line); border-radius: 6px; }
 
 #toast {
   position: fixed; left: 50%; bottom: calc(var(--toast-bottom, 140px)); transform: translateX(-50%);

@@ -5,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Sổ Tính</title>
   <meta name="description" content="Ghi chú kèm máy tính: mỗi dòng là một phép tính.">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="theme-color" content="#ffffff">
+  <script>
+    // Áp giao diện sáng/tối trước khi vẽ trang để không bị nháy màu
+    try {
+      var t = (JSON.parse(localStorage.getItem('sotinh.v1')) || {}).settings;
+      if (t && (t.theme === 'light' || t.theme === 'dark')) document.documentElement.dataset.theme = t.theme;
+    } catch (e) {}
+  </script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Sổ Tính">
@@ -22,6 +29,9 @@
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
       <h1 id="note-title">Sổ Tính</h1>
+      <button class="icon-btn" id="btn-help" aria-label="Hướng dẫn sử dụng">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/></svg>
+      </button>
       <button class="icon-btn" id="btn-new" aria-label="Ghi chú mới">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
@@ -29,6 +39,16 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
     </header>
+
+    <div id="install-banner" class="install-banner" hidden>
+      <img src="icons/icon-192.png" alt="">
+      <div class="ib-text">
+        <strong>Cài Sổ Tính như app</strong>
+        <span>Mở nhanh, dùng cả khi mất mạng</span>
+      </div>
+      <button class="ib-install" id="btn-install-banner">Cài đặt</button>
+      <button class="ib-close" id="btn-install-dismiss" aria-label="Ẩn gợi ý cài đặt">×</button>
+    </div>
 
     <main id="scroller">
       <div id="sheet">
@@ -74,6 +94,18 @@
         <label><input type="radio" name="format" value="vn"> 1.234.567,89 (Việt Nam)</label>
         <label><input type="radio" name="format" value="us"> 1,234,567.89 (Quốc tế)</label>
       </fieldset>
+      <fieldset class="seg">
+        <legend>Giao diện</legend>
+        <label><input type="radio" name="theme" value="auto"> Theo máy</label>
+        <label><input type="radio" name="theme" value="light"> Sáng</label>
+        <label><input type="radio" name="theme" value="dark"> Tối</label>
+      </fieldset>
+      <div class="row" id="row-install">
+        <button type="button" class="text-btn" id="btn-install-settings">Cài ứng dụng lên điện thoại / máy tính</button>
+      </div>
+      <div class="row">
+        <button type="button" class="text-btn" id="btn-help-settings">Hướng dẫn sử dụng</button>
+      </div>
       <div class="row">
         <button type="button" class="text-btn" id="btn-export">Chép toàn bộ ghi chú này</button>
       </div>
@@ -83,6 +115,114 @@
       <p class="muted">Phiên bản <span id="app-version"></span> ·
         <button type="button" class="link-btn" id="btn-check-update">Kiểm tra cập nhật</button></p>
       <div class="dialog-actions"><button class="primary">Xong</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="install-guide">
+    <form method="dialog">
+      <h2>Cài Sổ Tính</h2>
+      <div class="guide" data-for="ios">
+        <p>Trên iPhone / iPad:</p>
+        <ol>
+          <li>Mở trang này bằng <b>Safari</b>.</li>
+          <li>Bấm nút <b>Chia sẻ</b> <span class="sym">⬆︎</span> (thanh dưới cùng, hoặc cạnh thanh địa chỉ).</li>
+          <li>Kéo xuống, chọn <b>Thêm vào MH chính</b> (Add to Home Screen).</li>
+          <li>Bấm <b>Thêm</b>. Biểu tượng Sổ Tính sẽ xuất hiện trên màn hình chính.</li>
+        </ol>
+      </div>
+      <div class="guide" data-for="inapp">
+        <p>Bạn đang mở trong trình duyệt của Zalo / Facebook / Messenger, nơi này không cài được ứng dụng.</p>
+        <ol>
+          <li>Bấm nút <b>⋯</b> hoặc <b>⋮</b> ở góc trên bên phải.</li>
+          <li>Chọn <b>Mở bằng trình duyệt</b> (Chrome trên Android, Safari trên iPhone).</li>
+          <li>Trong trình duyệt, bấm lại nút <b>Cài đặt</b> trong Sổ Tính.</li>
+        </ol>
+        <button type="button" class="text-btn" id="btn-copy-link">Chép đường link</button>
+      </div>
+      <div class="guide" data-for="android">
+        <p>Trên Android (Chrome):</p>
+        <ol>
+          <li>Bấm nút <b>⋮</b> ở góc trên bên phải Chrome.</li>
+          <li>Chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.</li>
+          <li>Bấm <b>Cài đặt</b>.</li>
+        </ol>
+      </div>
+      <div class="guide" data-for="desktop">
+        <p>Trên máy tính (Chrome / Edge):</p>
+        <ol>
+          <li>Bấm biểu tượng <b>Cài đặt</b> <span class="sym">⊕</span> ở cuối thanh địa chỉ,
+            hoặc menu <b>⋮</b> → <b>Truyền, lưu và chia sẻ</b> → <b>Cài đặt trang dưới dạng ứng dụng</b>.</li>
+        </ol>
+      </div>
+      <div class="dialog-actions"><button class="primary">Đã hiểu</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="help" class="help">
+    <form method="dialog">
+      <h2>Hướng dẫn sử dụng</h2>
+
+      <h3>1. Tính toán</h3>
+      <p>Mỗi dòng là một phép tính, kết quả hiện ngay bên phải.</p>
+      <table>
+        <tr><td><code>12 + 30</code></td><td>42</td></tr>
+        <tr><td><code>15 - 4</code></td><td>11</td></tr>
+        <tr><td><code>150.000 x 3</code> (hoặc <code>*</code>, <code>×</code>)</td><td>450.000</td></tr>
+        <tr><td><code>1.000.000 : 4</code> (hoặc <code>/</code>)</td><td>250.000</td></tr>
+        <tr><td><code>(5 + 3) x 2</code></td><td>16</td></tr>
+      </table>
+
+      <h3>2. Viết số nhanh</h3>
+      <table>
+        <tr><td><code>150k</code></td><td>150.000</td></tr>
+        <tr><td><code>3tr</code></td><td>3.000.000</td></tr>
+        <tr><td><code>1,5</code> hoặc <code>1.5</code></td><td>1,5</td></tr>
+        <tr><td><code>500k - 10%</code></td><td>450.000 (giảm 10%)</td></tr>
+        <tr><td><code>200k + 8%</code></td><td>216.000 (cộng 8%)</td></tr>
+        <tr><td><code>200k x 8%</code></td><td>16.000 (8% của 200k)</td></tr>
+      </table>
+
+      <h3>3. Viết chữ xen kẽ</h3>
+      <p>Chữ được bỏ qua khi tính, nên cứ ghi chú thoải mái:</p>
+      <table>
+        <tr><td><code>Tiền điện: 350.000</code></td><td>350.000</td></tr>
+        <tr><td><code>5 người x 120k</code></td><td>600.000</td></tr>
+        <tr><td><code>Phở 50k + trà đá 5k</code></td><td>55.000</td></tr>
+      </table>
+
+      <h3>4. Cộng tổng</h3>
+      <p>Gõ <code>Tổng</code> trên một dòng: cộng các dòng ngay phía trên, tới dòng trống gần nhất.
+        Muốn tách nhóm thì để một dòng trống.</p>
+      <p><b>Tổng trang</b> ở dưới cùng là tổng tất cả các dòng (không tính dòng <code>Tổng</code>).</p>
+
+      <h3>5. Dùng lại kết quả</h3>
+      <table>
+        <tr><td><code>luong = 15tr</code></td><td>đặt tên cho số</td></tr>
+        <tr><td><code>luong x 12</code></td><td>180.000.000</td></tr>
+        <tr><td><code>kq : 2</code></td><td>lấy kết quả dòng trước chia 2</td></tr>
+      </table>
+      <p>Dòng bắt đầu bằng <code>#</code> là ghi chú, không tính.</p>
+
+      <h3>6. Thao tác</h3>
+      <ul>
+        <li><b>Chạm vào kết quả</b> để chép, rồi dán sang Zalo, tin nhắn...</li>
+        <li>Hàng phím <b>+ − × : ( ) % 000</b> ở dưới để gõ nhanh.
+          Nút <b>123</b> chuyển sang bàn phím số, <b>abc</b> trở lại bàn phím chữ.</li>
+        <li><b>☰</b> xem danh sách ghi chú, <b>+</b> tạo ghi chú mới.</li>
+        <li><b>⚙</b> đổi kiểu số (1.000,5 hoặc 1,000.5), chép cả ghi chú, xoá ghi chú.</li>
+      </ul>
+
+      <h3>7. Dữ liệu và cập nhật</h3>
+      <ul>
+        <li>Ghi chú lưu ngay trên máy của bạn, không gửi đi đâu. Dùng được cả khi không có mạng.</li>
+        <li>Khi có bản mới, app hiện <b>"Có phiên bản mới"</b>: bấm <b>Cập nhật</b>, ghi chú vẫn giữ nguyên.</li>
+        <li>Xoá dữ liệu trình duyệt hoặc gỡ app sẽ mất ghi chú.</li>
+      </ul>
+
+      <div class="dialog-actions">
+        <button type="button" class="text-btn" id="btn-sample">Mở ghi chú ví dụ</button>
+        <button class="primary">Đóng</button>
+      </div>
     </form>
   </dialog>
 

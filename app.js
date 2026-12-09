@@ -253,11 +253,96 @@ $('#btn-new-2').addEventListener('click', createNote);
 const dlg = $('#settings');
 $('#btn-settings').addEventListener('click', () => {
   for (const r of dlg.querySelectorAll('input[name=format]')) r.checked = r.value === fmt();
+  for (const r of dlg.querySelectorAll('input[name=theme]')) r.checked = r.value === (state.settings.theme || 'auto');
+  $('#row-install').hidden = isStandalone();
   dlg.showModal();
 });
 dlg.addEventListener('change', (e) => {
   if (e.target.name === 'format') { state.settings.format = e.target.value; render(); save(); }
+  if (e.target.name === 'theme') { applyTheme(e.target.value); save(); }
 });
+
+// ---------- Giao diện sáng / tối ----------
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(theme = 'auto') {
+  state.settings.theme = theme;
+  if (theme === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+  // Màu thanh trạng thái điện thoại khớp với thanh trên của app
+  const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+  document.querySelector('meta[name=theme-color]').setAttribute('content', surface || '#ffffff');
+}
+darkQuery.addEventListener('change', () => applyTheme(state.settings.theme));
+applyTheme(state.settings.theme);
+
+// ---------- Hướng dẫn sử dụng ----------
+const help = $('#help');
+const openHelp = () => { if (dlg.open) dlg.close(); help.showModal(); help.scrollTop = 0; };
+$('#btn-help').addEventListener('click', openHelp);
+$('#btn-help-settings').addEventListener('click', openHelp);
+$('#btn-sample').addEventListener('click', () => {
+  help.close();
+  const n = newNote(WELCOME);
+  state.notes.push(n);
+  openNote(n.id);
+});
+
+// ---------- Cài ứng dụng ----------
+const ua = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/i.test(ua);
+const isInApp = /Zalo|FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok/i.test(ua);
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let installPrompt = null;
+
+const banner = $('#install-banner');
+function updateBanner() {
+  const canOffer = installPrompt || isIOS || isInApp;
+  banner.hidden = isStandalone() || state.settings.installDismissed || !canOffer;
+  requestAnimationFrame(render);
+}
+
+function showInstallGuide() {
+  const kind = isInApp ? 'inapp' : isIOS ? 'ios' : isAndroid ? 'android' : 'desktop';
+  for (const g of document.querySelectorAll('#install-guide .guide')) g.hidden = g.dataset.for !== kind;
+  if (dlg.open) dlg.close();
+  $('#install-guide').showModal();
+}
+
+async function install() {
+  if (isStandalone()) { toast('Sổ Tính đã được cài trên máy này'); return; }
+  if (installPrompt && !isInApp) {
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    installPrompt = null;
+    if (outcome === 'accepted') { banner.hidden = true; requestAnimationFrame(render); }
+    return;
+  }
+  showInstallGuide();
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); // tự hiện nút của mình thay cho gợi ý mặc định
+  installPrompt = e;
+  updateBanner();
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  banner.hidden = true;
+  requestAnimationFrame(render);
+  toast('Đã cài Sổ Tính lên máy');
+});
+
+$('#btn-install-banner').addEventListener('click', install);
+$('#btn-install-settings').addEventListener('click', install);
+$('#btn-install-dismiss').addEventListener('click', () => {
+  state.settings.installDismissed = true;
+  save();
+  updateBanner();
+  toast('Có thể cài lại trong ⚙ Cài đặt');
+});
+$('#btn-copy-link').addEventListener('click', () => copy(location.href.split('#')[0]));
+updateBanner();
 $('#btn-export').addEventListener('click', () => {
   const lines = editor.value.split('\n').map((ln, i) => {
     const l = lastLines[i];

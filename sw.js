@@ -33,8 +33,13 @@ self.addEventListener('message', (e) => {
   if (e.data === 'SKIP_WAITING') self.skipWaiting();
 });
 
+// Khi chạy thử trên máy (chưa qua GitHub Actions) thì không dùng cache,
+// để sửa code là thấy ngay.
+const DEV = BUILD.startsWith('__');
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (DEV) return;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
     caches.open(CACHE).then(async (c) => {

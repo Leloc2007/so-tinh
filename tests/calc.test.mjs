@@ -62,6 +62,16 @@ test('chữ xen kẽ', () => {
   assert.equal(one('350.000đ'), 350000);
 });
 
+test('các ví dụ trong trang Hướng dẫn', () => {
+  assert.equal(one('15 - 4'), 11);
+  assert.equal(one('(5 + 3) x 2'), 16);
+  assert.equal(one('200k + 8%'), 216000);
+  assert.equal(one('200k x 8%'), 16000);
+  assert.equal(one('5 người x 120k'), 600000);
+  assert.equal(one('Phở 50k + trà đá 5k'), 55000);
+  assert.deepEqual(vals('luong = 15tr\nluong x 12\nkq : 2'), [15e6, 180e6, 90e6]);
+});
+
 test('biến, kq, tổng, ghi chú', () => {
   const r = vals('a = 25.000\nb = a * 4\nkq + 1\n\nĐiện 100\nNước 50\nTổng\n# 999\n1 : 0');
   assert.deepEqual(r.slice(0, 4), [25000, 100000, 100001, null]);
