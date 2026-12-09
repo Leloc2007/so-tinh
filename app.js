@@ -273,7 +273,7 @@ $('#btn-delete').addEventListener('click', () => {
   openNote([...state.notes].sort((a, b) => b.updated - a.updated)[0].id);
   save(true);
 });
-$('#app-version').textContent = BUILD.startsWith('__') ? 'dev' : BUILD.slice(0, 7);
+$('#app-version').textContent = BUILD.startsWith('__') ? 'dev' : BUILD;
 
 // ---------- Khung nhìn khi bàn phím điện thoại bật (nhất là iOS) ----------
 const vv = window.visualViewport;
