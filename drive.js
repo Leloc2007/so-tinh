@@ -22,6 +22,8 @@ let gisPromise = null;
 export const driveConfigured = () => !!GOOGLE_CLIENT_ID;
 export const hasToken = () => !!token && Date.now() < tokenExp - 60_000;
 
+export const preload = () => loadGis().catch(() => {});
+
 function loadGis() {
   if (window.google?.accounts?.oauth2) return Promise.resolve();
   gisPromise ??= new Promise((resolve, reject) => {

@@ -99,6 +99,22 @@ const EN = {
     'Turn off Google Drive sync on this device? Notes here and the file in Drive are kept.',
   'Đã cập nhật ghi chú từ Google Drive': 'Notes updated from Google Drive',
 
+  // Hộp thoại
+  'Đồng ý': 'OK',
+  'Đăng nhập Google của bạn': 'Sign in with your Google account',
+  'Tiếp tục': 'Continue',
+  'Ghi chú sẽ lưu vào Google Drive của chính bạn. Sổ Tính chỉ thấy file do nó tạo, không ai khác xem được ghi chú của bạn.':
+    'Notes are saved to your own Google Drive. Sổ Tính only sees the file it creates; nobody else can read your notes.',
+  'Tắt đồng bộ?': 'Turn off sync?',
+  'Khôi phục ghi chú?': 'Restore notes?',
+  'Khôi phục': 'Restore',
+  'Dữ liệu có thể bị mất': 'Your data may be lost',
+  'Đã hiểu': 'Got it',
+  'Xoá ghi chú?': 'Delete note?',
+  'Xoá': 'Delete',
+  'Xoá hết các dòng?': 'Clear all lines?',
+  'Xoá hết': 'Clear all',
+
   // Sao lưu
   'Sao lưu lên mây': 'Cloud backup',
   'Sao lưu tất cả ghi chú': 'Back up all notes',

@@ -301,19 +301,54 @@ editor.addEventListener('input', () => {
 
 // ---------- Chép kết quả ----------
 let toastTimer;
-function toast(msg, action) {
-  const t = $('#toast');
-  t.textContent = msg;
+// kind: 'ok' (✓ xanh lá), 'warn' (! cam), 'cloud' (☁ xanh dương), hoặc bỏ trống
+function toast(msg, action, kind) {
+  if (typeof action === 'string') { kind = action; action = null; }
+  const el = $('#toast');
+  el.textContent = '';
+  if (kind) {
+    const i = document.createElement('span');
+    i.className = 'toast-ico ' + kind;
+    i.textContent = { ok: '✓', warn: '!', cloud: '☁' }[kind] || '';
+    el.append(i);
+  }
+  el.append(document.createTextNode(msg));
   if (action) {
     const b = document.createElement('button');
     b.textContent = action.label;
     b.onclick = action.run;
-    t.append(b);
+    el.append(b);
   }
-  t.hidden = false;
+  // chạy lại hiệu ứng trượt lên mỗi lần hiện
+  el.classList.remove('out');
+  el.hidden = true; void el.offsetWidth; el.hidden = false;
   clearTimeout(toastTimer);
-  if (!action) toastTimer = setTimeout(() => { t.hidden = true; }, 1800);
+  if (!action) toastTimer = setTimeout(() => {
+    el.classList.add('out');
+    toastTimer = setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 220);
+  }, 2200);
 }
+
+// Hộp thoại xác nhận riêng (thay cho confirm/alert xám của trình duyệt).
+// Trả về Promise<boolean>.
+const askDlg = $('#ask');
+function ask({ icon = '?', title = '', msg = '', ok = t('Đồng ý'), cancel = t('Huỷ'), danger = false, alertOnly = false }) {
+  $('#ask-icon').textContent = icon;
+  $('#ask-title').textContent = title;
+  $('#ask-msg').textContent = msg;
+  $('#ask-ok').textContent = ok;
+  $('#ask-cancel').textContent = cancel;
+  askDlg.classList.toggle('danger', danger);
+  askDlg.classList.toggle('alert', alertOnly);
+  askDlg.returnValue = '';
+  askDlg.showModal();
+  $('#ask-ok').focus();
+  return new Promise((resolve) => {
+    askDlg.addEventListener('close', () => resolve(askDlg.returnValue === 'ok'), { once: true });
+  });
+}
+$('#ask-cancel').addEventListener('click', () => askDlg.close('cancel'));
+askDlg.addEventListener('click', (e) => { if (e.target === askDlg) askDlg.close('cancel'); }); // chạm ra ngoài để huỷ
 
 async function copy(text) {
   try {
@@ -323,7 +358,7 @@ async function copy(text) {
     ta.value = text; document.body.append(ta); ta.select();
     document.execCommand('copy'); ta.remove();
   }
-  toast(t('Đã chép') + ' ' + (text.length > 30 ? t('nội dung') : text));
+  toast(t('Đã chép') + ' ' + (text.length > 30 ? t('nội dung') : text), 'ok');
 }
 
 results.addEventListener('click', (e) => {
@@ -529,6 +564,7 @@ function showDriveStatus() {
   const box = $('#drive-box');
   box.hidden = !drive.driveConfigured();
   if (box.hidden) return;
+  if (dlg.open) drive.preload();
   const on = driveOn();
   const el = $('#drive-status');
   $('#btn-drive-connect').hidden = on;
@@ -565,7 +601,7 @@ async function doSync({ quiet = true } = {}) {
     state.settings.drive.lastSync = Date.now();
     syncError = false;
     writeNow();
-    if (localChanged) { refreshAfterSync(); if (!quiet) toast(t('Đã cập nhật ghi chú từ Google Drive')); }
+    if (localChanged) { refreshAfterSync(); if (!quiet) toast(t('Đã cập nhật ghi chú từ Google Drive'), 'cloud'); }
   } catch (e) {
     syncError = e.message !== 'auth';
   } finally {
@@ -581,7 +617,7 @@ async function signInAndSync(firstTime) {
   try {
     await drive.signIn(firstTime);
   } catch (e) {
-    if (e.message !== 'cancelled') toast(e.message === 'offline' ? t('Không đồng bộ được (mất mạng?). Ghi chú vẫn được lưu trên máy.') : t('Chưa cấp quyền Google Drive'));
+    if (e.message !== 'cancelled') toast(e.message === 'offline' ? t('Không đồng bộ được (mất mạng?). Ghi chú vẫn được lưu trên máy.') : t('Chưa cấp quyền Google Drive'), 'warn');
     showDriveStatus();
     return false;
   }
@@ -592,12 +628,17 @@ async function signInAndSync(firstTime) {
 }
 
 $('#btn-drive-connect').addEventListener('click', async () => {
-  if (await signInAndSync(true)) toast(t('Đã bật đồng bộ Google Drive'));
+  const go = await ask({
+    icon: '☁', title: t('Đăng nhập Google của bạn'), ok: t('Tiếp tục'),
+    msg: t('Ghi chú sẽ lưu vào Google Drive của chính bạn. Sổ Tính chỉ thấy file do nó tạo, không ai khác xem được ghi chú của bạn.'),
+  });
+  if (go && await signInAndSync(true)) toast(t('Đã bật đồng bộ Google Drive'), 'cloud');
 });
 $('#btn-drive-sync').addEventListener('click', () => (drive.hasToken() ? doSync({ quiet: false }) : signInAndSync(false)));
 $('#btn-sync-banner').addEventListener('click', () => signInAndSync(false));
-$('#btn-drive-off').addEventListener('click', () => {
-  if (!confirm(t('Tắt đồng bộ Google Drive trên máy này? Ghi chú trên máy và file trong Drive vẫn được giữ.'))) return;
+$('#btn-drive-off').addEventListener('click', async () => {
+  if (!await ask({ icon: '☁', title: t('Tắt đồng bộ?'), ok: t('Tắt đồng bộ'),
+    msg: t('Tắt đồng bộ Google Drive trên máy này? Ghi chú trên máy và file trong Drive vẫn được giữ.') })) return;
   drive.signOut();
   state.settings.drive = { on: false };
   writeNow();
@@ -648,7 +689,7 @@ $('#btn-backup').addEventListener('click', async () => {
   state.settings.lastBackup = Date.now();
   writeNow();
   showBackupStatus();
-  toast(t('Đã lưu file sao lưu'));
+  toast(t('Đã lưu file sao lưu'), 'ok');
 });
 
 const restoreInput = $('#restore-file');
@@ -660,19 +701,19 @@ restoreInput.addEventListener('change', async () => {
   try {
     backup = parseBackup(await f.text());
   } catch {
-    toast(t('File này không phải bản sao lưu của Sổ Tính'));
+    toast(t('File này không phải bản sao lưu của Sổ Tính'), 'warn');
     return;
   }
   const msg = t('Khôi phục {count} ghi chú từ bản sao lưu ngày {date}?\n\nGhi chú đang có vẫn được giữ. Ghi chú trùng sẽ lấy bản sửa gần đây hơn.',
     { count: backup.notes.length, date: dateStr(backup.exportedAt || f.lastModified) });
-  if (!confirm(msg)) return;
+  if (!await ask({ icon: '⤓', title: t('Khôi phục ghi chú?'), msg, ok: t('Khôi phục') })) return;
   current().text = editor.value;
   const r = mergeBackup(state, backup);
   writeNow();
   openNote(state.currentId);
   toast(r.added || r.updated
     ? t('Đã khôi phục: thêm {added}, cập nhật {updated} ghi chú', r)
-    : t('Bản sao lưu không có gì mới so với máy này'));
+    : t('Bản sao lưu không có gì mới so với máy này'), 'ok');
 });
 dlg.addEventListener('change', (e) => {
   if (e.target.name === 'format') { state.settings.format = e.target.value; render(); save(); }
@@ -749,7 +790,7 @@ window.addEventListener('appinstalled', () => {
   installPrompt = null;
   banner.hidden = true;
   requestAnimationFrame(render);
-  toast(t('Đã cài Sổ Tính lên máy'));
+  toast(t('Đã cài Sổ Tính lên máy'), 'ok');
 });
 
 $('#btn-install-banner').addEventListener('click', install);
@@ -770,7 +811,7 @@ $('#warn-inapp').hidden = !isInApp;
 $('#warn-nostore').hidden = isInApp;
 $('#btn-warning-how').addEventListener('click', () => {
   if (isInApp) showInstallGuide();
-  else alert(t('Trình duyệt này không giữ được dữ liệu (thường do chế độ ẩn danh). Hãy tắt ẩn danh, mở link bằng Chrome/Safari, và nên cài Sổ Tính lên màn hình chính.'));
+  else ask({ icon: '!', alertOnly: true, danger: true, title: t('Dữ liệu có thể bị mất'), ok: t('Đã hiểu'), msg: t('Trình duyệt này không giữ được dữ liệu (thường do chế độ ẩn danh). Hãy tắt ẩn danh, mở link bằng Chrome/Safari, và nên cài Sổ Tính lên màn hình chính.') });
 });
 updateBanner();
 function exportNote() {
@@ -781,8 +822,9 @@ function exportNote() {
   lines.push('', 'Tổng: ' + $('#grand-value').textContent);
   copy(lines.join('\n'));
 }
-function deleteNote() {
-  if (!confirm(t('Xoá ghi chú "{name}"? Không khôi phục được.', { name: noteTitle(current()) }))) return;
+async function deleteNote() {
+  if (!await ask({ icon: '🗑', danger: true, title: t('Xoá ghi chú?'), ok: t('Xoá'),
+    msg: t('Xoá ghi chú "{name}"? Không khôi phục được.', { name: noteTitle(current()) }) })) return;
   // Ghi nhớ đã xoá, để đồng bộ Drive không đưa ghi chú này trở lại
   (state.deleted ??= []).push({ id: state.currentId, at: Date.now() });
   state.notes = state.notes.filter((n) => n.id !== state.currentId);
@@ -791,8 +833,9 @@ function deleteNote() {
   openNote([...state.notes].sort((a, b) => b.updated - a.updated)[0].id);
   save(true);
 }
-function clearLines() {
-  if (!editor.value || !confirm(t('Xoá hết các dòng của ghi chú này?'))) return;
+async function clearLines() {
+  if (!editor.value || !await ask({ icon: '🧹', danger: true, title: t('Xoá hết các dòng?'), ok: t('Xoá hết'),
+    msg: t('Xoá hết các dòng của ghi chú này?') })) return;
   editor.focus();
   editor.select();
   if (!document.execCommand('delete')) { editor.value = ''; editor.dispatchEvent(new Event('input')); }
@@ -889,8 +932,8 @@ $('#btn-check-update').addEventListener('click', async () => {
   if (!swReg) { toast(t('Chưa hỗ trợ cập nhật ở đây')); return; }
   try {
     await swReg.update();
-    if (!swReg.installing && !swReg.waiting) toast(t('Bạn đang dùng bản mới nhất'));
-  } catch { toast(t('Không kiểm tra được, thử lại khi có mạng')); }
+    if (!swReg.installing && !swReg.waiting) toast(t('Bạn đang dùng bản mới nhất'), 'ok');
+  } catch { toast(t('Không kiểm tra được, thử lại khi có mạng'), 'warn'); }
 });
 
 // Lưu ngay khi rời app (chuyển app, khoá máy, đóng tab)

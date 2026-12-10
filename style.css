@@ -343,3 +343,56 @@ fieldset.backup { display: flex; flex-direction: column; align-items: flex-start
 }
 .sync-banner span { flex: 1; }
 .sync-banner[hidden] { display: none; }
+
+/* ---------- Hiệu ứng popup ---------- */
+dialog {
+  opacity: 0; transform: translateY(28px) scale(.94);
+  transition: opacity .2s ease, transform .32s cubic-bezier(.2, .9, .3, 1.2),
+    overlay .32s allow-discrete, display .32s allow-discrete;
+  box-shadow: 0 24px 60px rgb(0 0 0 / .28);
+}
+dialog[open] { opacity: 1; transform: none; }
+@starting-style { dialog[open] { opacity: 0; transform: translateY(28px) scale(.94); } }
+dialog::backdrop {
+  background: rgb(15 23 42 / 0); backdrop-filter: blur(0);
+  transition: background .25s, backdrop-filter .25s, overlay .32s allow-discrete, display .32s allow-discrete;
+}
+dialog[open]::backdrop { background: rgb(15 23 42 / .45); backdrop-filter: blur(3px); }
+@starting-style { dialog[open]::backdrop { background: rgb(15 23 42 / 0); backdrop-filter: blur(0); } }
+
+/* Hộp thoại xác nhận */
+dialog.ask { width: min(340px, 88vw); text-align: center; padding: 26px 22px 18px; border-radius: 22px; }
+.ask-icon {
+  width: 64px; height: 64px; margin: -4px auto 12px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 32px; line-height: 1;
+  background: var(--accent-soft); color: var(--accent);
+}
+dialog.ask[open] .ask-icon { animation: ask-pop .5s cubic-bezier(.2, .9, .3, 1.5) .08s both; }
+dialog.ask.danger .ask-icon { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+dialog.ask[open].danger .ask-icon { animation: ask-pop .5s cubic-bezier(.2, .9, .3, 1.5) .08s both, ask-shake .4s ease .55s; }
+dialog.ask h2 { font-size: 19px; margin: 0 0 6px; }
+dialog.ask p { margin: 0 0 20px; color: var(--muted); font-size: 15px; line-height: 1.5; white-space: pre-line; }
+.ask-actions { display: flex; gap: 10px; }
+.ask-btn {
+  flex: 1; border: 0; border-radius: 12px; padding: 12px; font-size: 16px; font-weight: 600;
+  background: var(--accent); color: #fff; transition: transform .1s, filter .15s;
+}
+.ask-btn:active { transform: scale(.96); }
+.ask-btn.ghost { background: var(--line); color: var(--text); }
+dialog.ask.danger #ask-ok { background: var(--danger); }
+dialog.ask.alert #ask-cancel { display: none; }
+@keyframes ask-pop { from { transform: scale(0) rotate(-30deg); } to { transform: none; } }
+@keyframes ask-shake { 25% { transform: rotate(-12deg); } 50% { transform: rotate(10deg); } 75% { transform: rotate(-6deg); } }
+
+/* Thông báo nhỏ */
+#toast { padding: 10px 16px 10px 12px; border-radius: 14px; animation: toast-in .38s cubic-bezier(.2, .9, .3, 1.3); }
+#toast.out { animation: toast-out .22s ease forwards; }
+#toast .toast-ico {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 14px; font-weight: 700; background: #22c55e; color: #fff; flex: none;
+  animation: ask-pop .45s cubic-bezier(.2, .9, .3, 1.5) .1s both;
+}
+#toast .toast-ico.warn { background: #f59e0b; }
+#toast .toast-ico.cloud { background: #0ea5e9; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 24px) scale(.9); } }
+@keyframes toast-out { to { opacity: 0; transform: translate(-50%, 16px) scale(.95); } }
