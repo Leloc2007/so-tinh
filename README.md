@@ -38,3 +38,20 @@ npm run icons   # vẽ lại icon
 ```
 
 Không cần build: HTML/CSS/JS thuần. Bộ tính nằm trong `calc.js`, giao diện trong `app.js`.
+
+## Đồng bộ Google Drive
+
+Tính năng tự đồng bộ cần một **OAuth Client ID** của Google. Khi `config.js` để trống, app ẩn phần này.
+
+1. Vào https://console.cloud.google.com/ → tạo project mới (ví dụ `So Tinh`).
+2. **APIs & Services → Library** → bật **Google Drive API**.
+3. **APIs & Services → OAuth consent screen** (Google Auth Platform):
+   - User type: **External**, tên app `Sổ Tính`, email hỗ trợ = email của bạn.
+   - Data access / Scopes: thêm `.../auth/drive.file`.
+   - Audience: khi đang thử, thêm email người dùng thử vào **Test users**; khi muốn ai cũng dùng được thì bấm **Publish app**.
+4. **Credentials → Create credentials → OAuth client ID**:
+   - Application type: **Web application**.
+   - Authorized JavaScript origins: `https://leloc2007.github.io` (thêm `http://localhost:5173` nếu chạy thử trên máy).
+5. Copy **Client ID** (dạng `xxxx.apps.googleusercontent.com`) dán vào `config.js`.
+
+Quyền `drive.file` chỉ cho app đọc/ghi file do chính app tạo (`SoTinh-dongbo.json`), không thấy file khác trong Drive.

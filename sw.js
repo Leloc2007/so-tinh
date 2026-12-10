@@ -12,6 +12,8 @@ const ASSETS = [
   './i18n.js',
   './storage.js',
   './backup.js',
+  './config.js',
+  './drive.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

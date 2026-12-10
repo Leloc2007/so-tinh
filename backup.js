@@ -12,7 +12,62 @@ export function makeBackup(state, now = Date.now()) {
     version: FORMAT_VERSION,
     exportedAt: now,
     notes: state.notes.map(({ id, text, name, updated }) => ({ id, text, name, updated })),
+    deleted: (state.deleted || []).map(({ id, at }) => ({ id, at })),
   };
+}
+
+const noteKey = (n) => `${n.id}\u0000${n.updated}\u0000${n.name || ''}\u0000${n.text}`;
+/** Hai bộ dữ liệu có cùng ghi chú và cùng danh sách đã xoá không. */
+export function sameContent(a, b) {
+  const ka = a.notes.map(noteKey).sort().join('\u0001') + '|' + (a.deleted || []).map((d) => d.id + ':' + d.at).sort().join(',');
+  const kb = b.notes.map(noteKey).sort().join('\u0001') + '|' + (b.deleted || []).map((d) => d.id + ':' + d.at).sort().join(',');
+  return ka === kb;
+}
+
+/**
+ * Đồng bộ 2 chiều giữa máy này (state) và bản trên mây (remote).
+ * - Ghi chú có ở một bên: thêm vào bên kia
+ * - Ghi chú có ở cả hai: giữ bản sửa gần đây hơn
+ * - Ghi chú đã xoá (ghi trong `deleted`) sau lần sửa cuối: xoá ở cả hai bên,
+ *   để ghi chú đã xoá trên máy này không bị máy khác đồng bộ ngược lại
+ * Sửa trực tiếp `state`; trả về true nếu ghi chú trên máy này thay đổi.
+ */
+export function mergeSync(state, remote) {
+  const before = makeBackup(state);
+
+  const deleted = new Map();
+  for (const d of [...(state.deleted || []), ...(remote.deleted || [])]) {
+    if (d && typeof d.id === 'string') deleted.set(d.id, Math.max(deleted.get(d.id) || 0, d.at || 0));
+  }
+
+  const notes = new Map();
+  for (const n of [...state.notes, ...(remote.notes || [])]) {
+    if (!n || typeof n.id !== 'string' || typeof n.text !== 'string') continue;
+    const cur = notes.get(n.id);
+    if (!cur || (n.updated || 0) > (cur.updated || 0)) notes.set(n.id, n);
+  }
+
+  const merged = [];
+  for (const n of notes.values()) {
+    const delAt = deleted.get(n.id);
+    if (delAt && delAt >= (n.updated || 0)) continue; // đã xoá sau lần sửa cuối
+    const out = { id: n.id, text: n.text, updated: n.updated || 0 };
+    if (n.name) out.name = n.name;
+    // giữ vị trí cuộn / con trỏ của máy này
+    const local = state.notes.find((x) => x.id === n.id);
+    if (local && 'scroll' in local) out.scroll = local.scroll;
+    if (local && 'caret' in local) out.caret = local.caret;
+    merged.push(out);
+  }
+  // Giữ thứ tự cũ cho ghi chú đã có, ghi chú mới thêm vào cuối
+  const order = new Map(state.notes.map((n, i) => [n.id, i]));
+  merged.sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
+
+  // Danh sách đã xoá chỉ cần nhớ 90 ngày
+  const cutoff = Date.now() - 90 * 864e5;
+  state.deleted = [...deleted].filter(([, at]) => at > cutoff).map(([id, at]) => ({ id, at }));
+  state.notes = merged;
+  return !sameContent(before, makeBackup(state));
 }
 
 /** Tên file, vd. SoTinh-saoluu-2026-12-10.json */

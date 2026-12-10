@@ -2,6 +2,7 @@ import { evaluate, formatNumber, FORMATS, LABEL_WORDS } from './calc.js';
 import { t, applyLang, getLang } from './i18n.js';
 import { loadState, saveState, requestPersist, storageWorks } from './storage.js';
 import { makeBackup, backupFileName, parseBackup, mergeBackup } from './backup.js';
+import * as drive from './drive.js';
 
 // "__BUILD__" được GitHub Actions thay bằng mã commit khi đưa lên web.
 const BUILD = '__BUILD__';
@@ -513,7 +514,100 @@ $('#btn-settings').addEventListener('click', () => {
   for (const r of dlg.querySelectorAll('input[name=lang]')) r.checked = r.value === langPref();
   $('#row-install').hidden = isStandalone();
   showBackupStatus();
+  showDriveStatus();
   dlg.showModal();
+});
+
+// ---------- Tự đồng bộ Google Drive ----------
+// settings.drive = { on: true/false, lastSync: thời điểm } — xem drive.js
+const driveOn = () => drive.driveConfigured() && !!state.settings.drive?.on;
+let syncing = false, syncError = false, syncTimer;
+const timeStr = (ms) => new Date(ms).toLocaleTimeString(getLang() === 'en' ? 'en-GB' : 'vi-VN', { hour: '2-digit', minute: '2-digit' })
+  + (new Date(ms).toDateString() === new Date().toDateString() ? '' : ' ' + new Date(ms).toLocaleDateString(getLang() === 'en' ? 'en-GB' : 'vi-VN'));
+
+function showDriveStatus() {
+  const box = $('#drive-box');
+  box.hidden = !drive.driveConfigured();
+  if (box.hidden) return;
+  const on = driveOn();
+  const el = $('#drive-status');
+  $('#btn-drive-connect').hidden = on;
+  $('#drive-actions').hidden = !on;
+  el.className = 'muted small';
+  if (!on) el.textContent = t('Chưa bật. Ghi chú sẽ tự lưu vào file SoTinh-dongbo.json trong Drive của bạn, dùng chung được giữa điện thoại và máy tính.');
+  else if (syncing) el.textContent = t('Đang đồng bộ...');
+  else if (syncError) { el.textContent = t('Không đồng bộ được (mất mạng?). Ghi chú vẫn được lưu trên máy.'); el.classList.add('warn'); }
+  else if (!drive.hasToken()) el.textContent = t('Đang bật, chạm "Đồng bộ ngay" để tiếp tục');
+  else if (state.settings.drive.lastSync) { el.textContent = t('Đã đồng bộ lúc {time}', { time: timeStr(state.settings.drive.lastSync) }); el.classList.add('ok'); }
+  $('#sync-banner').hidden = !on || drive.hasToken();
+}
+
+// Đưa ghi chú vừa đồng bộ về lên màn hình, giữ chỗ đang gõ nếu được
+function refreshAfterSync() {
+  if (!state.notes.length) state.notes.push(newNote());
+  if (!current()) { openNote([...state.notes].sort((a, b) => b.updated - a.updated)[0].id); return; }
+  if (editor.value !== current().text) {
+    const s = editor.selectionStart, e = editor.selectionEnd;
+    editor.value = current().text;
+    editor.setSelectionRange(Math.min(s, editor.value.length), Math.min(e, editor.value.length));
+    render();
+  }
+  if (drawer.classList.contains('open')) openDrawer();
+}
+
+async function doSync({ quiet = true } = {}) {
+  if (!driveOn() || syncing) return;
+  if (!drive.hasToken()) { showDriveStatus(); return; }
+  syncing = true; showDriveStatus();
+  try {
+    current().text = editor.value;
+    const { localChanged } = await drive.sync(state);
+    state.settings.drive.lastSync = Date.now();
+    syncError = false;
+    writeNow();
+    if (localChanged) { refreshAfterSync(); if (!quiet) toast(t('Đã cập nhật ghi chú từ Google Drive')); }
+  } catch (e) {
+    syncError = e.message !== 'auth';
+  } finally {
+    syncing = false;
+    showDriveStatus();
+  }
+}
+// Sửa ghi chú xong 4 giây thì tự đồng bộ
+const scheduleSync = () => { if (driveOn() && drive.hasToken()) { clearTimeout(syncTimer); syncTimer = setTimeout(doSync, 4000); } };
+
+// Chạm nút: lấy mã đăng nhập (cần thao tác của người dùng) rồi đồng bộ
+async function signInAndSync(firstTime) {
+  try {
+    await drive.signIn(firstTime);
+  } catch (e) {
+    if (e.message !== 'cancelled') toast(e.message === 'offline' ? t('Không đồng bộ được (mất mạng?). Ghi chú vẫn được lưu trên máy.') : t('Chưa cấp quyền Google Drive'));
+    showDriveStatus();
+    return false;
+  }
+  state.settings.drive = { ...(state.settings.drive || {}), on: true };
+  writeNow();
+  await doSync({ quiet: false });
+  return true;
+}
+
+$('#btn-drive-connect').addEventListener('click', async () => {
+  if (await signInAndSync(true)) toast(t('Đã bật đồng bộ Google Drive'));
+});
+$('#btn-drive-sync').addEventListener('click', () => (drive.hasToken() ? doSync({ quiet: false }) : signInAndSync(false)));
+$('#btn-sync-banner').addEventListener('click', () => signInAndSync(false));
+$('#btn-drive-off').addEventListener('click', () => {
+  if (!confirm(t('Tắt đồng bộ Google Drive trên máy này? Ghi chú trên máy và file trong Drive vẫn được giữ.'))) return;
+  drive.signOut();
+  state.settings.drive = { on: false };
+  writeNow();
+  showDriveStatus();
+});
+editor.addEventListener('input', scheduleSync);
+document.addEventListener('visibilitychange', () => {
+  if (!driveOn()) return;
+  if (document.visibilityState === 'visible') doSync({ quiet: false }); // lấy thay đổi từ máy khác
+  else { current().text = editor.value; drive.pushOnExit(state); }
 });
 
 // ---------- Sao lưu lên mây (Google Drive / iCloud Drive) qua file ----------
@@ -689,6 +783,8 @@ function exportNote() {
 }
 function deleteNote() {
   if (!confirm(t('Xoá ghi chú "{name}"? Không khôi phục được.', { name: noteTitle(current()) }))) return;
+  // Ghi nhớ đã xoá, để đồng bộ Drive không đưa ghi chú này trở lại
+  (state.deleted ??= []).push({ id: state.currentId, at: Date.now() });
   state.notes = state.notes.filter((n) => n.id !== state.currentId);
   if (!state.notes.length) state.notes.push(newNote());
   if (dlg.open) dlg.close();
@@ -823,6 +919,7 @@ function setLang(pref) {
   applyLang(wantedLang());
   document.querySelector('#pad [data-alt="kq"] small').textContent = getLang() === 'en' ? 'ans' : 'kq';
   showBackupStatus();
+  showDriveStatus();
   render();
 }
 
@@ -832,6 +929,7 @@ setKeyboard(state.settings.keyboard === 'text' ? 'text' : 'pad');
 openNote(state.currentId, true);
 writeNow();
 requestPersist();
+showDriveStatus(); // bật đồng bộ Drive thì hiện dải "Chạm để đồng bộ"
 if (firstRun) {
   state.settings.seenHelp = true;
   writeNow();

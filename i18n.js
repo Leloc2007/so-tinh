@@ -81,6 +81,24 @@ const EN = {
     '⚠ This browser cannot save notes (private mode?).',
   'Cách khắc phục': 'How to fix',
 
+  // Đồng bộ Google Drive
+  'Bật tự đồng bộ với Google Drive': 'Turn on Google Drive sync',
+  'Đồng bộ ngay': 'Sync now',
+  'Tắt đồng bộ': 'Turn off sync',
+  '☁ Chạm để đồng bộ với Google Drive': '☁ Tap to sync with Google Drive',
+  'Đồng bộ': 'Sync',
+  'Chưa bật. Ghi chú sẽ tự lưu vào file SoTinh-dongbo.json trong Drive của bạn, dùng chung được giữa điện thoại và máy tính.':
+    'Off. Notes will be saved to SoTinh-dongbo.json in your Drive and shared between your phone and computer.',
+  'Đang đồng bộ...': 'Syncing...',
+  'Đã đồng bộ lúc {time}': 'Synced at {time}',
+  'Đang bật, chạm "Đồng bộ ngay" để tiếp tục': 'On, tap "Sync now" to continue',
+  'Không đồng bộ được (mất mạng?). Ghi chú vẫn được lưu trên máy.': "Couldn't sync (offline?). Notes are still saved on this device.",
+  'Đã bật đồng bộ Google Drive': 'Google Drive sync is on',
+  'Chưa cấp quyền Google Drive': 'Google Drive access was not granted',
+  'Tắt đồng bộ Google Drive trên máy này? Ghi chú trên máy và file trong Drive vẫn được giữ.':
+    'Turn off Google Drive sync on this device? Notes here and the file in Drive are kept.',
+  'Đã cập nhật ghi chú từ Google Drive': 'Notes updated from Google Drive',
+
   // Sao lưu
   'Sao lưu lên mây': 'Cloud backup',
   'Sao lưu tất cả ghi chú': 'Back up all notes',

@@ -58,6 +58,11 @@
       <button class="link-btn" id="btn-warning-how">Cách khắc phục</button>
     </div>
 
+    <div id="sync-banner" class="sync-banner" hidden>
+      <span>☁ Chạm để đồng bộ với Google Drive</span>
+      <button class="ib-install" id="btn-sync-banner">Đồng bộ</button>
+    </div>
+
     <div id="install-banner" class="install-banner" hidden>
       <img src="icons/icon-192.png" alt="">
       <div class="ib-text">
@@ -145,6 +150,19 @@
       </fieldset>
       <fieldset class="backup">
         <legend>Sao lưu lên mây</legend>
+        <div id="drive-box" class="drive-box" hidden>
+          <div class="drive-head">
+            <svg viewBox="0 0 24 24" class="drive-ico"><path d="M8 3h8l6 10.5-4 7H6l-4-7z" fill="none"/><path d="M8 3l6 10.5M16 3l-6 10.5M2 13.5h20"/></svg>
+            <strong>Google Drive</strong>
+          </div>
+          <span class="muted small" id="drive-status"></span>
+          <button type="button" class="backup-btn" id="btn-drive-connect">Bật tự đồng bộ với Google Drive</button>
+          <div class="drive-actions" id="drive-actions" hidden>
+            <button type="button" class="text-btn" id="btn-drive-sync">Đồng bộ ngay</button>
+            <button type="button" class="text-btn danger" id="btn-drive-off">Tắt đồng bộ</button>
+          </div>
+          <hr>
+        </div>
         <button type="button" class="backup-btn" id="btn-backup">
           <svg viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5H7z"/><path d="M12 15V9m-2.5 2.5L12 9l2.5 2.5"/></svg>
           <span>Sao lưu tất cả ghi chú</span>

@@ -327,3 +327,19 @@ fieldset.backup { display: flex; flex-direction: column; align-items: flex-start
 .backup-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .muted.small { font-size: 13px; margin: 2px 0; line-height: 1.4; }
 #backup-status.warn { color: var(--danger); }
+
+/* Đồng bộ Google Drive */
+.drive-box { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; }
+.drive-box[hidden], .drive-actions[hidden] { display: none; }
+.drive-head { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.drive-ico { width: 20px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; }
+.drive-actions { display: flex; gap: 16px; }
+.drive-box hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 8px 0 2px; }
+#drive-status.ok { color: var(--accent); }
+#drive-status.warn { color: var(--danger); }
+.sync-banner {
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px;
+  background: var(--accent-soft); border-bottom: 1px solid var(--line); font-size: 14px;
+}
+.sync-banner span { flex: 1; }
+.sync-banner[hidden] { display: none; }
