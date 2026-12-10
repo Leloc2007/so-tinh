@@ -6,12 +6,15 @@ const APP = 'so-tinh';
 const FORMAT_VERSION = 1;
 
 /** Tạo nội dung file sao lưu từ dữ liệu app. */
+/** Ghi chú trống: không có chữ nào và không đặt tên. Không lưu, không sao lưu, không đồng bộ. */
+export const isEmptyNote = (n) => !n.text.trim() && !(n.name && n.name.trim());
+
 export function makeBackup(state, now = Date.now()) {
   return {
     app: APP,
     version: FORMAT_VERSION,
     exportedAt: now,
-    notes: state.notes.map(({ id, text, name, updated }) => ({ id, text, name, updated })),
+    notes: state.notes.filter((n) => !isEmptyNote(n)).map(({ id, text, name, updated }) => ({ id, text, name, updated })),
     deleted: (state.deleted || []).map(({ id, at }) => ({ id, at })),
   };
 }
@@ -51,6 +54,7 @@ export function mergeSync(state, remote) {
   for (const n of notes.values()) {
     const delAt = deleted.get(n.id);
     if (delAt && delAt >= (n.updated || 0)) continue; // đã xoá sau lần sửa cuối
+    if (isEmptyNote(n) && n.id !== state.currentId) continue; // ghi chú trống thì bỏ (trừ ghi chú đang mở)
     const out = { id: n.id, text: n.text, updated: n.updated || 0 };
     if (n.name) out.name = n.name;
     // giữ vị trí cuộn / con trỏ của máy này

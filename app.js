@@ -1,7 +1,7 @@
 import { evaluate, formatNumber, FORMATS, LABEL_WORDS } from './calc.js';
 import { t, applyLang, getLang } from './i18n.js';
 import { loadState, saveState, requestPersist, storageWorks } from './storage.js';
-import { makeBackup, backupFileName, parseBackup, mergeBackup } from './backup.js';
+import { makeBackup, backupFileName, parseBackup, mergeBackup, isEmptyNote } from './backup.js';
 import * as drive from './drive.js';
 
 // "__BUILD__" được GitHub Actions thay bằng mã commit khi đưa lên web.
@@ -83,8 +83,12 @@ if (state) {
   // Giá trị lạ (dữ liệu cũ, hỏng) thì quay về mặc định để app không lỗi
   if (!FORMATS[state.settings.format]) state.settings.format = wantedLang() === 'en' ? 'us' : 'vn';
   state.notes = state.notes.filter((n) => n && typeof n.text === 'string' && n.id);
+  // Ghi chú trống không giữ lại: mở app thì bỏ đi, quay về ghi chú gần nhất
+  state.notes = state.notes.filter((n) => !isEmptyNote(n));
   if (!state.notes.length) state.notes.push(newNote());
-  if (!state.notes.some((n) => n.id === state.currentId)) state.currentId = state.notes[0].id;
+  if (!state.notes.some((n) => n.id === state.currentId)) {
+    state.currentId = [...state.notes].sort((x, y) => y.updated - x.updated)[0].id;
+  }
 } else {
   state = { notes: [], settings: { format: 'vn', lang: 'auto' } };
   state.settings.format = wantedLang() === 'en' ? 'us' : 'vn';
@@ -260,7 +264,13 @@ function ensureCaretVisible() {
   }
 }
 
+// Bỏ các ghi chú trống, trừ ghi chú keepId (đang mở)
+function dropEmptyNotes(keepId) {
+  state.notes = state.notes.filter((n) => n.id === keepId || !isEmptyNote(n));
+}
+
 function openNote(id, restore = false) {
+  dropEmptyNotes(id);
   state.currentId = id;
   const n = current();
   editor.value = n.text;
@@ -529,6 +539,8 @@ function openDrawer() {
 function closeDrawer() { drawer.classList.remove('open'); backdrop.hidden = true; }
 
 function createNote() {
+  current().text = editor.value;
+  if (isEmptyNote(current())) { closeDrawer(); editor.focus(); return; }
   const n = newNote();
   state.notes.push(n);
   openNote(n.id);

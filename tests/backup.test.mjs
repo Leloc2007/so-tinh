@@ -96,3 +96,17 @@ test('danh sách đã xoá quá 90 ngày được dọn bớt', () => {
   mergeSync(a, { notes: [] });
   assert.deepEqual(a.deleted.map((d) => d.id), ['moi']);
 });
+
+import { isEmptyNote } from '../backup.js';
+
+test('ghi chú trống không vào bản sao lưu / đồng bộ', () => {
+  const s = { notes: [note('a', 'có chữ', 1), note('b', '  \n ', 2), { ...note('c', '', 3), name: 'Có tên' }], currentId: 'a' };
+  assert.deepEqual(makeBackup(s).notes.map((n) => n.id), ['a', 'c']);
+  assert.equal(isEmptyNote(note('x', '\n\n', 1)), true);
+});
+
+test('đồng bộ bỏ ghi chú trống, trừ ghi chú đang mở', () => {
+  const s = { notes: [note('a', 'x', 1), note('cur', '', 5)], currentId: 'cur' };
+  mergeSync(s, { notes: [note('old', '', 2)] });
+  assert.deepEqual(s.notes.map((n) => n.id).sort(), ['a', 'cur']);
+});
