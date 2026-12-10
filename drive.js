@@ -29,6 +29,9 @@ let gisPromise = null;
 export const driveConfigured = () => !!GOOGLE_CLIENT_ID;
 export const hasToken = () => !!token && Date.now() < tokenExp - 60_000;
 
+/** Email tài khoản Google đang đồng bộ (rỗng nếu chưa biết) */
+export const account = () => email;
+
 export const preload = () => loadGis().catch(() => {});
 
 function loadGis() {
@@ -69,14 +72,17 @@ export async function signIn(firstTime = false) {
     });
     client.requestAccessToken({ prompt: firstTime ? 'consent' : '' });
   });
-  if (!email) {
-    // Nhớ email tài khoản để lần sau Google tự chọn
-    try {
-      const r = await api(`${API}/about?fields=user(emailAddress)`);
-      email = (await r.json()).user?.emailAddress || '';
-      remember();
-    } catch {}
-  }
+  await fetchEmail();
+}
+
+// Nhớ email tài khoản: để hiện trong Cài đặt, và để lần sau Google tự chọn đúng tài khoản
+async function fetchEmail() {
+  if (email || !token) return;
+  try {
+    const r = await api(`${API}/about?fields=user(emailAddress)`);
+    email = (await r.json()).user?.emailAddress || '';
+    remember();
+  } catch {}
 }
 
 export function signOut() {
@@ -149,6 +155,7 @@ export function pushOnExit(state) {
  */
 export async function sync(state) {
   if (!hasToken()) throw new Error('auth');
+  await fetchEmail();
   const id = await findFile();
   const remote = id ? await download(id) : { notes: [], deleted: [] };
   const localChanged = mergeSync(state, remote);

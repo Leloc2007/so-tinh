@@ -592,6 +592,9 @@ function showDriveStatus() {
   const el = $('#drive-status');
   $('#btn-drive-connect').hidden = on;
   $('#drive-actions').hidden = !on;
+  const mail = $('#drive-email');
+  mail.textContent = on ? drive.account() : '';
+  mail.hidden = !mail.textContent;
   el.className = 'muted small';
   if (!on) el.textContent = t('Chưa bật. Ghi chú sẽ tự lưu vào file SoTinh-dongbo.json trong Drive của bạn, dùng chung được giữa điện thoại và máy tính.');
   else if (syncing) el.textContent = t('Đang đồng bộ...');

@@ -399,3 +399,7 @@ dialog.ask.alert #ask-cancel { display: none; }
 
 /* Thông báo dạng popover: bỏ khung mặc định của trình duyệt, giữ vị trí cũ */
 #toast[popover] { top: auto; right: auto; margin: 0; border: 0; overflow: visible; color: #fff; }
+
+/* Thuộc tính hidden luôn thắng (trước đây nút "Bật tự đồng bộ" có display:flex nên không ẩn được) */
+[hidden] { display: none !important; }
+.drive-email { font-size: 14px; font-weight: 600; color: var(--text); word-break: break-all; }
