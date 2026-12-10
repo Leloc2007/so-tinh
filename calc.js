@@ -29,6 +29,19 @@ const OPS = {
 
 const isDigit = (c) => c >= '0' && c <= '9';
 
+// Số đứng ngay sau các chữ này là một phần của nhãn, không phải số tiền:
+// "Chi tiêu tháng 12", "Đợt 1 500tr", "ngày 10/12 ăn trưa 50k".
+export const LABEL_WORDS = new Set([
+  'tháng', 'thang', 'ngày', 'ngay', 'năm', 'nam', 'tuần', 'tuan', 'quý', 'quy',
+  'đợt', 'dot', 'lần', 'lan', 'kỳ', 'ky', 'số', 'lớp', 'lop', 'phòng', 'phong',
+  'tầng', 'bàn', 'căn', 'lô', 'khu', 'tổ', 'tập', 'tap',
+  'bài', 'bai', 'câu', 'cau', 'chương', 'chuong', 'phần', 'vòng', 'vong', 'mục', 'muc',
+  'month', 'day', 'year', 'week', 'quarter', 'room', 'floor', 'table', 'no', 'part',
+  'round', 'phase', 'item', 'lot', 'unit', 'apt', 'chapter', 'page', 'grade', 'class',
+]);
+// Số nhãn có thể kèm dạng ngày: 12/2026, 10/12, 1-3
+const LABEL_NUM = /^[ \t]*\d+(?:[/.\-]\d+)*(?![\p{L}\p{M}\p{N}_%])/u;
+
 // Đọc một số, hiểu được cả dấu nhóm nghìn và dấu thập phân.
 // Dấu nhóm chỉ được tính là nhóm nghìn khi theo sau đúng 3 chữ số,
 // nên ở chế độ VN "1.500" = 1500 nhưng "1.5" vẫn = 1,5.
@@ -92,8 +105,13 @@ function tokenize(s, fmt) {
     if (WORD_START.test(c)) {
       let j = i + 1;
       while (j < s.length && WORD_CHAR.test(s[j])) j++;
-      t.push({ type: 'word', v: s.slice(i, j) });
+      const word = s.slice(i, j);
+      t.push({ type: 'word', v: word });
       i = j;
+      if (LABEL_WORDS.has(word.toLowerCase())) {
+        const m = LABEL_NUM.exec(s.slice(i));
+        if (m) i += m[0].length; // số này thuộc về nhãn, bỏ qua khi tính
+      }
       continue;
     }
 

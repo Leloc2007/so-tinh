@@ -92,3 +92,25 @@ test('các ví dụ trong hướng dẫn English (kiểu số 1,234.5)', () => {
   assert.deepEqual(vals('salary = 4500\nsalary x 12\nans / 2', 'us'), [4500, 54000, 27000]);
   assert.equal(vals('Rent 1200\nElectricity 85\nInternet 45\nTotal', 'us')[3], 1330);
 });
+
+test('số đứng sau tháng/ngày/đợt... là nhãn, không tính', () => {
+  assert.equal(one('Chi tiêu tháng 12'), null);
+  assert.equal(one('Chi tieu thang 12'), null);
+  assert.equal(one('Tháng 12: 5tr'), 5e6);
+  assert.equal(one('Lương tháng 11 15tr'), 15e6);
+  assert.equal(one('Đợt 1 500tr'), 5e8);
+  assert.equal(one('ngày 10/12 ăn trưa 50k'), 50000);
+  assert.equal(one('Tháng 12/2026 tiền nhà 3tr'), 3e6);
+  assert.equal(one('Phòng 302 tiền điện 450k'), 450000);
+  assert.equal(one('12 tháng x 5tr'), 60e6);     // số đứng trước chữ vẫn tính
+  assert.equal(one('Ngày 5 tiền điện 300 + 50'), 350);
+  assert.equal(one('Month 3 rent 1200', 'us'), 1200);
+  assert.equal(one('Year 2026 bonus 2k', 'us'), 2000);
+  const { grand } = evaluate('Chi tiêu tháng 12\n350000 Tiền điện\n120000 Tiền nước\nTổng');
+  assert.equal(grand, 470000);
+});
+
+test('từ không dấu dễ nhầm vẫn tính số', () => {
+  assert.equal(one('ban 5 cai x 20k'), 100000);
+  assert.equal(one('tang 10 cai x 5k'), 50000);
+});

@@ -1,4 +1,4 @@
-import { evaluate, formatNumber, FORMATS } from './calc.js';
+import { evaluate, formatNumber, FORMATS, LABEL_WORDS } from './calc.js';
 import { t, applyLang, getLang } from './i18n.js';
 import { loadState, saveState, requestPersist, storageWorks } from './storage.js';
 
@@ -126,15 +126,26 @@ function colorize(line, vars) {
   if (/^\s*(#|\/\/)/.test(line)) return `<span class="t-cmt">${esc(line)}</span>`;
   if (TOTAL_RE.test(line)) return `<span class="t-total">${esc(line)}</span>`;
   let out = '';
+  // lab: 1 = vừa gặp chữ nhãn (tháng, ngày...), 2 = đang ở trong số của nhãn (12/2026)
+  let lab = 0;
   for (const m of line.matchAll(TOKEN)) {
     const [t, num, op, word] = m;
-    if (num) out += `<span class="t-num">${esc(num)}</span>`;
-    else if (op) out += `<span class="t-op">${esc(op)}</span>`;
-    else if (word) {
+    if (num) {
+      out += `<span class="${lab ? 't-word' : 't-num'}">${esc(num)}</span>`;
+      lab = lab ? 2 : 0;
+    } else if (op) {
+      const inLabel = lab === 2 && '/-'.includes(op);
+      out += `<span class="${inLabel ? 't-word' : 't-op'}">${esc(op)}</span>`;
+      if (!inLabel) lab = 0;
+    } else if (word) {
       const w = word.toLowerCase();
       if (w === 'x') out += `<span class="t-op">${esc(word)}</span>`;
       else out += `<span class="${vars.has(w) || w === 'kq' || w === 'ans' ? 't-var' : 't-word'}">${esc(word)}</span>`;
-    } else out += esc(t);
+      lab = LABEL_WORDS.has(w) ? 1 : 0;
+    } else {
+      out += esc(t);
+      if (!(lab === 1 && /^[ \t]+$/.test(t))) lab = 0;
+    }
   }
   return out;
 }
