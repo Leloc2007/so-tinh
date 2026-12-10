@@ -1,4 +1,4 @@
-import { evaluate, formatNumber } from './calc.js';
+import { evaluate, formatNumber, FORMATS } from './calc.js';
 
 // "__BUILD__" được GitHub Actions thay bằng mã commit khi đưa lên web.
 const BUILD = '__BUILD__';
@@ -61,17 +61,51 @@ const current = () => state.notes.find((n) => n.id === state.currentId);
 const fmt = () => state.settings.format;
 
 function noteTitle(n) {
+  if (n.name && n.name.trim()) return n.name.trim();
   const line = n.text.split('\n').find((l) => l.trim()) || '';
   return line.replace(/^\s*(#|\/\/)\s*/, '').trim().slice(0, 60) || 'Ghi chú trống';
 }
 
-// ---------- Vẽ kết quả ----------
+// ---------- Tô màu chữ ----------
+const TOKEN = /(\d[\d.,]*(?:\s?(?:k|tr)(?![\p{L}\p{M}\p{N}_]))?%?)|([+\-−–*×·/÷:^%()=])|([\p{L}_][\p{L}\p{M}\p{N}_]*)|(\s+|.)/giu;
+const TOTAL_RE = /^\s*(tổng cộng|tong cong|tổng|tong|total|sum)\s*[:=]?\s*$/iu;
+const ASSIGN_RE = /^\s*([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*=/u;
+const esc = (t) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function colorize(line, vars) {
+  if (!line) return '​';
+  if (/^\s*(#|\/\/)/.test(line)) return `<span class="t-cmt">${esc(line)}</span>`;
+  if (TOTAL_RE.test(line)) return `<span class="t-total">${esc(line)}</span>`;
+  let out = '';
+  for (const m of line.matchAll(TOKEN)) {
+    const [t, num, op, word] = m;
+    if (num) out += `<span class="t-num">${esc(num)}</span>`;
+    else if (op) out += `<span class="t-op">${esc(op)}</span>`;
+    else if (word) {
+      const w = word.toLowerCase();
+      if (w === 'x') out += `<span class="t-op">${esc(word)}</span>`;
+      else out += `<span class="${vars.has(w) || w === 'kq' || w === 'ans' ? 't-var' : 't-word'}">${esc(word)}</span>`;
+    } else out += esc(t);
+  }
+  return out;
+}
+
+// ---------- Vẽ trang ----------
 let lastLines = [];
+let rowTops = [];
+const rowsEl = $('#rows');
+const hl = $('#hl');
+const lineH = () => parseFloat(getComputedStyle(sheet).getPropertyValue('--lh')) || 36;
 
 function render() {
   const text = editor.value;
   const { lines, grand } = evaluate(text, fmt());
   lastLines = lines;
+  const src = text.split('\n');
+
+  // Cột số thứ tự: rộng theo số dòng
+  const digits = String(src.length).length;
+  sheet.style.setProperty('--gutw', (18 + digits * 12) + 'px');
 
   // 1. Tạo nhãn kết quả và đo độ rộng để chừa cột bên phải
   results.textContent = '';
@@ -83,32 +117,73 @@ function render() {
     b.className = 'res' + (l.kind === 'total' ? ' total' : '') + (l.kind === 'error' ? ' error' : '');
     b.textContent = l.kind === 'error' ? 'lỗi' : formatNumber(l.value, fmt());
     b.dataset.copy = l.kind === 'error' ? '' : b.textContent;
-    b.style.maxWidth = 'none';
+    b.style.width = 'auto';
     results.append(b);
     els.push([i, b]);
     maxW = Math.max(maxW, b.offsetWidth);
   });
-  const reserve = Math.min(Math.max(maxW + 8, 72), sheet.clientWidth * 0.45);
-  sheet.style.setProperty('--reserve', reserve + 'px');
-  for (const [, b] of els) b.style.maxWidth = '';
+  const W = sheet.clientWidth;
+  const reserve = Math.min(Math.max(maxW + 4, W * 0.27, 90), W * 0.5);
+  sheet.style.setProperty('--reserve', Math.round(reserve) + 'px');
+  for (const [, b] of els) b.style.width = '';
 
-  // 2. Dựng bản sao văn bản để biết mỗi dòng nằm ở độ cao nào (kể cả khi xuống dòng)
-  mirror.textContent = '';
-  const frag = document.createDocumentFragment();
-  for (const ln of text.split('\n')) {
-    const d = document.createElement('div');
-    d.textContent = ln || '​';
-    frag.append(d);
-  }
-  mirror.append(frag);
+  // 2. Bản sao có tô màu, nằm dưới ô gõ (chữ trong ô gõ trong suốt)
+  const vars = new Set();
+  mirror.innerHTML = src.map((ln) => {
+    const html = colorize(ln, vars);
+    const m = ASSIGN_RE.exec(ln);
+    if (m) vars.add(m[1].toLowerCase());
+    return `<div>${html}</div>`;
+  }).join('');
   const rows = mirror.children;
-  for (const [i, b] of els) b.style.top = rows[i].offsetTop + 'px';
+  rowTops = [];
+  let html = '';
+  for (let i = 0; i < rows.length; i++) {
+    const top = rows[i].offsetTop, h = rows[i].offsetHeight;
+    rowTops.push([top, h]);
+    html += `<div class="r" style="top:${top}px;height:${h}px"></div><div class="n" data-row="${i}" style="top:${top}px">${i + 1}</div>`;
+  }
+  // Kẻ thêm các dòng trống cho kín trang
+  const lh = lineH();
+  const used = mirror.offsetHeight;
+  const fill = Math.max(used + lh * 3, scroller.clientHeight);
+  for (let y = used; y + lh <= fill + 0.5; y += lh) html += `<div class="r" style="top:${y}px;height:${lh}px"></div>`;
+  rowsEl.innerHTML = html;
+  for (const [i, b] of els) b.style.top = rowTops[i][0] + 'px';
 
-  editor.style.height = Math.max(mirror.offsetHeight, scroller.clientHeight) + 'px';
+  editor.style.height = Math.max(used + lh * 3, scroller.clientHeight) + 'px';
 
   $('#grand-value').textContent = formatNumber(grand, fmt());
+  $('#dec-label').textContent = FORMATS[fmt()].decimal;
   $('#note-title').textContent = noteTitle(current());
+  highlightRow();
 }
+
+function caretLine() {
+  return editor.value.slice(0, editor.selectionStart).split('\n').length - 1;
+}
+function highlightRow() {
+  const on = document.activeElement === editor;
+  const r = rowTops[caretLine()];
+  hl.classList.toggle('on', on && !!r);
+  if (on && r) { hl.style.top = r[0] + 'px'; hl.style.height = r[1] + 'px'; }
+}
+document.addEventListener('selectionchange', () => { if (document.activeElement === editor) highlightRow(); });
+editor.addEventListener('blur', highlightRow);
+
+// Chạm số thứ tự dòng: chọn cả dòng
+rowsEl.addEventListener('pointerdown', (e) => {
+  const n = e.target.closest('.n');
+  if (!n) return;
+  e.preventDefault();
+  const i = +n.dataset.row;
+  const src = editor.value.split('\n');
+  let start = 0;
+  for (let k = 0; k < i; k++) start += src[k].length + 1;
+  editor.focus();
+  editor.setSelectionRange(start, start + src[i].length);
+  highlightRow();
+});
 
 function ensureCaretVisible() {
   const idx = editor.value.slice(0, editor.selectionEnd).split('\n').length - 1;
@@ -173,41 +248,139 @@ results.addEventListener('click', (e) => {
 });
 $('#grand').addEventListener('click', () => copy($('#grand-value').textContent));
 
-// ---------- Phím phép tính ----------
+// ---------- Bàn phím số của app ----------
 function insert(str) {
-  if (document.activeElement !== editor) editor.focus();
+  if (document.activeElement !== editor) focusEditor();
   if (!document.execCommand('insertText', false, str)) {
     editor.setRangeText(str, editor.selectionStart, editor.selectionEnd, 'end');
     editor.dispatchEvent(new Event('input'));
   }
 }
+function focusEditor() {
+  if (document.activeElement === editor) return;
+  const wasFresh = !editor.dataset.touched;
+  editor.focus({ preventScroll: true });
+  if (wasFresh) { const e = editor.value.length; editor.setSelectionRange(e, e); }
+  editor.dataset.touched = '1';
+}
+editor.addEventListener('pointerdown', () => { editor.dataset.touched = '1'; });
 
-const keys = $('#keys');
-// Giữ bàn phím điện thoại không bị đóng khi bấm phím phép tính
-keys.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
-keys.addEventListener('click', (e) => {
+function lineBounds() {
+  const v = editor.value, p = editor.selectionStart;
+  const s = v.lastIndexOf('\n', p - 1) + 1;
+  let e = v.indexOf('\n', p); if (e === -1) e = v.length;
+  return [s, e];
+}
+function moveCaret(pos) {
+  pos = Math.max(0, Math.min(editor.value.length, pos));
+  editor.setSelectionRange(pos, pos);
+  highlightRow(); ensureCaretVisible();
+}
+
+function press(k) {
+  focusEditor();
+  const dec = FORMATS[fmt()].decimal;
+  switch (k) {
+    case 'del':
+      if (editor.selectionStart === editor.selectionEnd && editor.selectionStart === 0) return;
+      if (!document.execCommand('delete')) {
+        const s = editor.selectionStart, e = editor.selectionEnd;
+        editor.setRangeText('', s === e ? s - 1 : s, e, 'end');
+        editor.dispatchEvent(new Event('input'));
+      }
+      return;
+    case 'clearline': {
+      const [s, e] = lineBounds();
+      editor.setSelectionRange(s, e);
+      if (s !== e) document.execCommand('delete') || (editor.setRangeText('', s, e, 'end'), editor.dispatchEvent(new Event('input')));
+      toast('Đã xoá dòng');
+      return;
+    }
+    case 'enter': insert('\n'); ensureCaretVisible(); return;
+    case 'dec': insert(dec); return;
+    case 'left': moveCaret(editor.selectionStart - (editor.selectionStart === editor.selectionEnd ? 1 : 0)); return;
+    case 'right': moveCaret(editor.selectionEnd + (editor.selectionStart === editor.selectionEnd ? 1 : 0)); return;
+    case 'home': moveCaret(lineBounds()[0]); return;
+    case 'end': moveCaret(lineBounds()[1]); return;
+    case '+': case '-': case '×': case '÷': insert(k === '-' ? '-' : k); return;
+    case 'kq': {
+      const before = editor.value.slice(0, editor.selectionStart);
+      insert((before && !/[\s\n(]$/.test(before) ? ' ' : '') + 'kq');
+      return;
+    }
+    default: insert(k);
+  }
+}
+
+const pad = $('#pad');
+let holdTimer = null, held = false, repeatTimer = null, activeKey = null;
+pad.addEventListener('contextmenu', (e) => e.preventDefault());
+pad.addEventListener('pointerdown', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.op) {
-    const before = editor.value.slice(0, editor.selectionStart);
-    const needSpace = before.length && !/\s$/.test(before);
-    insert((needSpace ? ' ' : '') + b.dataset.op + ' ');
-  } else if (b.dataset.ins) {
-    insert(b.dataset.ins);
-  }
+  e.preventDefault(); // giữ con trỏ trong ô gõ
+  activeKey = b; held = false; b.classList.add('press');
+  navigator.vibrate?.(6);
+  clearTimeout(holdTimer); clearInterval(repeatTimer);
+  holdTimer = setTimeout(() => {
+    held = true;
+    if (b.dataset.alt) { navigator.vibrate?.(18); press(b.dataset.alt); }
+    else if (['left', 'right'].includes(b.dataset.k)) repeatTimer = setInterval(() => press(b.dataset.k), 70);
+  }, 420);
+});
+function release(e, cancel) {
+  const b = activeKey;
+  if (!b) return;
+  b.classList.remove('press');
+  clearTimeout(holdTimer); clearInterval(repeatTimer);
+  if (!held && !cancel) press(b.dataset.k);
+  activeKey = null;
+}
+pad.addEventListener('pointerup', (e) => release(e, false));
+pad.addEventListener('pointercancel', (e) => release(e, true));
+pad.addEventListener('pointerleave', (e) => release(e, true));
+// Bàn phím máy tính: Enter/Space trên phím đang chọn
+pad.addEventListener('keydown', (e) => {
+  const b = e.target.closest('button');
+  if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); press(b.dataset.k); }
 });
 
-// Đổi bàn phím: số (có dấu chấm/phẩy) <-> chữ
-const kbdBtn = $('#btn-kbd');
+// Chọn bàn phím: 123 (bàn phím số của app) / ABC (bàn phím điện thoại) / ẩn
+const hideBtn = $('#btn-hide');
+let padHidden = false;
 function setKeyboard(mode) {
+  if (mode !== 'text') mode = 'pad';
   state.settings.keyboard = mode;
-  editor.inputMode = mode === 'num' ? 'decimal' : 'text';
-  kbdBtn.textContent = mode === 'num' ? 'abc' : '123';
+  editor.inputMode = mode === 'pad' ? 'none' : 'text';
+  for (const b of document.querySelectorAll('.mode[data-mode]')) b.classList.toggle('on', b.dataset.mode === mode);
+  pad.hidden = mode !== 'pad' || padHidden;
+  hideBtn.classList.toggle('up', pad.hidden);
   save();
+  requestAnimationFrame(() => { fitViewport(); render(); ensureCaretVisible(); });
 }
-kbdBtn.addEventListener('click', () => {
-  setKeyboard(state.settings.keyboard === 'num' ? 'text' : 'num');
-  if (document.activeElement === editor) { editor.blur(); editor.focus(); }
+for (const b of document.querySelectorAll('.mode[data-mode]')) {
+  b.addEventListener('pointerdown', (e) => e.preventDefault());
+  b.addEventListener('click', () => {
+    const focused = document.activeElement === editor;
+    padHidden = false;
+    setKeyboard(b.dataset.mode);
+    if (focused) { editor.blur(); }
+    focusEditor();
+  });
+}
+hideBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+hideBtn.addEventListener('click', () => {
+  if (state.settings.keyboard === 'text') {
+    if (document.activeElement === editor) editor.blur(); else focusEditor();
+    return;
+  }
+  padHidden = !padHidden;
+  if (padHidden) editor.blur();
+  setKeyboard('pad');
+});
+editor.addEventListener('focus', () => {
+  if (state.settings.keyboard === 'pad' && padHidden) { padHidden = false; setKeyboard('pad'); }
+  highlightRow();
 });
 
 // ---------- Danh sách ghi chú ----------
@@ -269,8 +442,8 @@ function applyTheme(theme = 'auto') {
   if (theme === 'auto') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
   // Màu thanh trạng thái điện thoại khớp với thanh trên của app
-  const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
-  document.querySelector('meta[name=theme-color]').setAttribute('content', surface || '#ffffff');
+  const bar = getComputedStyle(document.documentElement).getPropertyValue('--bar').trim();
+  document.querySelector('meta[name=theme-color]').setAttribute('content', bar || '#0288d1');
 }
 darkQuery.addEventListener('change', () => applyTheme(state.settings.theme));
 applyTheme(state.settings.theme);
@@ -278,7 +451,6 @@ applyTheme(state.settings.theme);
 // ---------- Hướng dẫn sử dụng ----------
 const help = $('#help');
 const openHelp = () => { if (dlg.open) dlg.close(); help.showModal(); help.scrollTop = 0; };
-$('#btn-help').addEventListener('click', openHelp);
 $('#btn-help-settings').addEventListener('click', openHelp);
 $('#btn-sample').addEventListener('click', () => {
   help.close();
@@ -343,20 +515,64 @@ $('#btn-install-dismiss').addEventListener('click', () => {
 });
 $('#btn-copy-link').addEventListener('click', () => copy(location.href.split('#')[0]));
 updateBanner();
-$('#btn-export').addEventListener('click', () => {
+function exportNote() {
   const lines = editor.value.split('\n').map((ln, i) => {
     const l = lastLines[i];
     return l && l.value !== null && l.kind !== 'error' ? `${ln}  → ${formatNumber(l.value, fmt())}` : ln;
   });
+  lines.push('', 'Tổng: ' + $('#grand-value').textContent);
   copy(lines.join('\n'));
-});
-$('#btn-delete').addEventListener('click', () => {
+}
+function deleteNote() {
   if (!confirm('Xoá ghi chú "' + noteTitle(current()) + '"? Không khôi phục được.')) return;
   state.notes = state.notes.filter((n) => n.id !== state.currentId);
   if (!state.notes.length) state.notes.push(newNote());
-  dlg.close();
+  if (dlg.open) dlg.close();
   openNote([...state.notes].sort((a, b) => b.updated - a.updated)[0].id);
   save(true);
+}
+function clearLines() {
+  if (!editor.value || !confirm('Xoá hết các dòng của ghi chú này?')) return;
+  editor.focus();
+  editor.select();
+  if (!document.execCommand('delete')) { editor.value = ''; editor.dispatchEvent(new Event('input')); }
+  toast('Đã xoá hết. Bấm Ctrl+Z / lắc máy để hoàn tác nếu cần');
+}
+$('#btn-export').addEventListener('click', exportNote);
+$('#btn-delete').addEventListener('click', deleteNote);
+
+// Menu ⋮
+const menu = $('#more-menu');
+const closeMenu = () => { menu.hidden = true; };
+$('#btn-more').addEventListener('click', (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; });
+document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.closest('#more-menu, #btn-more')) closeMenu(); });
+menu.addEventListener('click', (e) => {
+  const act = e.target.closest('button')?.dataset.act;
+  closeMenu();
+  if (act === 'rename') openRename();
+  else if (act === 'export') exportNote();
+  else if (act === 'clear') clearLines();
+  else if (act === 'help') openHelp();
+  else if (act === 'delete') deleteNote();
+});
+
+// Đổi tên ghi chú
+const rename = $('#rename');
+const renameInput = $('#rename-input');
+function openRename() {
+  renameInput.value = current().name || '';
+  rename.showModal();
+  renameInput.focus();
+}
+$('#note-title').addEventListener('click', openRename);
+$('#rename-cancel').addEventListener('click', () => rename.close());
+rename.addEventListener('close', () => {
+  if (rename.returnValue !== 'ok') return;
+  rename.returnValue = '';
+  const n = current();
+  n.name = renameInput.value.trim();
+  n.updated = Date.now();
+  render(); save();
 });
 $('#app-version').textContent = BUILD.startsWith('__') ? 'dev' : BUILD;
 
@@ -367,7 +583,8 @@ function fitViewport() {
   const root = document.documentElement.style;
   root.setProperty('--app-h', vv.height + 'px');
   root.setProperty('--app-top', vv.offsetTop + 'px');
-  root.setProperty('--toast-bottom', (window.innerHeight - vv.height - vv.offsetTop + 120) + 'px');
+  const foot = document.querySelector('.bottom').offsetHeight;
+  root.setProperty('--toast-bottom', (window.innerHeight - vv.height - vv.offsetTop + foot + 12) + 'px');
 }
 vv?.addEventListener('resize', () => { fitViewport(); render(); ensureCaretVisible(); });
 vv?.addEventListener('scroll', fitViewport);
@@ -420,5 +637,5 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', () => save(true));
 
 // ---------- Khởi động ----------
-setKeyboard(state.settings.keyboard || 'text');
+setKeyboard(state.settings.keyboard === 'text' ? 'text' : 'pad');
 openNote(state.currentId);

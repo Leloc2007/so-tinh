@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Sổ Tính</title>
   <meta name="description" content="Ghi chú kèm máy tính: mỗi dòng là một phép tính.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0288d1">
   <script>
     // Áp giao diện sáng/tối trước khi vẽ trang để không bị nháy màu
     try {
@@ -28,16 +28,23 @@
       <button class="icon-btn" id="btn-menu" aria-label="Danh sách ghi chú">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
-      <h1 id="note-title">Sổ Tính</h1>
-      <button class="icon-btn" id="btn-help" aria-label="Hướng dẫn sử dụng">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/></svg>
-      </button>
+      <h1><button id="note-title" class="title-btn" aria-label="Đổi tên ghi chú">Sổ Tính</button></h1>
       <button class="icon-btn" id="btn-new" aria-label="Ghi chú mới">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
       <button class="icon-btn" id="btn-settings" aria-label="Cài đặt">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
+      <button class="icon-btn" id="btn-more" aria-label="Thêm thao tác" aria-haspopup="menu">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" class="dot"/><circle cx="12" cy="12" r="1.6" class="dot"/><circle cx="12" cy="19" r="1.6" class="dot"/></svg>
+      </button>
+      <div id="more-menu" class="menu" role="menu" hidden>
+        <button role="menuitem" data-act="rename">Đổi tên ghi chú</button>
+        <button role="menuitem" data-act="export">Chép cả ghi chú</button>
+        <button role="menuitem" data-act="clear">Xoá hết các dòng</button>
+        <button role="menuitem" data-act="help">Hướng dẫn sử dụng</button>
+        <button role="menuitem" data-act="delete" class="danger">Xoá ghi chú này</button>
+      </div>
     </header>
 
     <div id="install-banner" class="install-banner" hidden>
@@ -52,27 +59,46 @@
 
     <main id="scroller">
       <div id="sheet">
+        <div id="grid" aria-hidden="true"><div class="gut-bg"></div><div class="col-line"></div><div id="hl"></div><div id="rows"></div></div>
         <div id="mirror" aria-hidden="true"></div>
         <textarea id="editor" spellcheck="false" autocapitalize="sentences" autocomplete="off" autocorrect="off"
-          placeholder="Gõ phép tính, ví dụ: Tiền điện 350.000 + 20k" aria-label="Nội dung ghi chú"></textarea>
+          placeholder="Ví dụ: 350000 Tiền điện" aria-label="Nội dung ghi chú"></textarea>
         <div id="results"></div>
       </div>
     </main>
 
     <footer class="bottom">
-      <button id="grand" class="grand" aria-label="Chép tổng trang">
-        <span>Tổng trang</span><strong id="grand-value">0</strong>
-      </button>
-      <div class="keys" id="keys">
-        <button data-op="+">+</button>
-        <button data-op="-">−</button>
-        <button data-op="×">×</button>
-        <button data-op=":">:</button>
-        <button data-ins="(">(</button>
-        <button data-ins=")">)</button>
-        <button data-ins="%">%</button>
-        <button data-ins="000">000</button>
-        <button id="btn-kbd" class="kbd" aria-label="Đổi bàn phím số / chữ">123</button>
+      <div class="bar">
+        <div class="modes" role="group" aria-label="Chọn bàn phím">
+          <button class="mode" data-mode="pad">123</button>
+          <button class="mode" data-mode="text">ABC</button>
+          <button class="mode hide" id="btn-hide" aria-label="Ẩn / hiện bàn phím">
+            <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12" rx="2"/><path d="M6 8h1M9 8h1M12 8h1M15 8h1M18 8h0M7 12h10"/><path d="M9 19l3 2.5 3-2.5" class="chev"/></svg>
+          </button>
+        </div>
+        <button id="grand" class="grand" aria-label="Chép tổng">Tổng: <strong id="grand-value">0</strong></button>
+      </div>
+      <div class="pad" id="pad">
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button class="fn" data-k="del" data-alt="clearline" aria-label="Xoá lùi, giữ để xoá dòng"><small>xoá dòng</small>
+          <svg viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z" class="fill"/><path d="M12 9l5 6M17 9l-5 6" class="x"/></svg></button>
+        <button class="fn" data-k="enter" data-alt="=" aria-label="Xuống dòng, giữ để gõ dấu bằng"><small>=</small>
+          <svg viewBox="0 0 24 24"><path d="M20 6v6H5M9 8l-4 4 4 4"/></svg></button>
+
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button class="fn op" data-k="×" data-alt="(" aria-label="Nhân, giữ để mở ngoặc"><small>(</small>×</button>
+        <button class="fn op" data-k="÷" data-alt="%" aria-label="Chia, giữ để gõ phần trăm"><small>%</small>÷</button>
+
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button class="fn op" data-k="+" data-alt=")" aria-label="Cộng, giữ để đóng ngoặc"><small>)</small>+</button>
+        <button class="fn op" data-k="-" data-alt="kq" aria-label="Trừ, giữ để gõ kq"><small>kq</small>−</button>
+
+        <button data-k="0">0</button><button data-k="000">000</button>
+        <button data-k="dec" data-alt="k" id="key-dec" aria-label="Dấu thập phân, giữ để gõ k"><small>k</small><span id="dec-label">,</span></button>
+        <button class="fn" data-k="left" data-alt="home" aria-label="Lùi con trỏ, giữ để về đầu dòng"><small>⇤</small>
+          <svg viewBox="0 0 24 24"><path d="M19 12H6M11 6l-6 6 6 6"/></svg></button>
+        <button class="fn" data-k="right" data-alt="end" aria-label="Tiến con trỏ, giữ để tới cuối dòng"><small>⇥</small>
+          <svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
       </div>
     </footer>
   </div>
@@ -206,9 +232,13 @@
       <h3>6. Thao tác</h3>
       <ul>
         <li><b>Chạm vào kết quả</b> để chép, rồi dán sang Zalo, tin nhắn...</li>
-        <li>Hàng phím <b>+ − × : ( ) % 000</b> ở dưới để gõ nhanh.
-          Nút <b>123</b> chuyển sang bàn phím số, <b>abc</b> trở lại bàn phím chữ.</li>
-        <li><b>☰</b> xem danh sách ghi chú, <b>+</b> tạo ghi chú mới.</li>
+        <li><b>123</b>: bàn phím số của app. <b>ABC</b>: bàn phím chữ của điện thoại để ghi chú.
+          Nút <b>bàn phím</b> bên cạnh để ẩn / hiện bàn phím số.</li>
+        <li><b>Giữ</b> một phím để gõ ký tự nhỏ phía trên nó: giữ <b>×</b> ra <b>(</b>, giữ <b>+</b> ra <b>)</b>,
+          giữ <b>÷</b> ra <b>%</b>, giữ <b>−</b> ra <b>kq</b>, giữ <b>,</b> ra <b>k</b>, giữ <b>↵</b> ra <b>=</b>,
+          giữ <b>⌫</b> để xoá cả dòng, giữ mũi tên để về đầu / cuối dòng.</li>
+        <li><b>☰</b> xem danh sách ghi chú, <b>+</b> tạo ghi chú mới. Chạm vào <b>tên ghi chú</b> để đổi tên.</li>
+        <li>Chạm vào <b>số thứ tự dòng</b> để chọn dòng đó.</li>
         <li><b>⚙</b> đổi kiểu số (1.000,5 hoặc 1,000.5), chép cả ghi chú, xoá ghi chú.</li>
       </ul>
 
@@ -222,6 +252,18 @@
       <div class="dialog-actions">
         <button type="button" class="text-btn" id="btn-sample">Mở ghi chú ví dụ</button>
         <button class="primary">Đóng</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rename">
+    <form method="dialog" id="rename-form">
+      <h2>Tên ghi chú</h2>
+      <input id="rename-input" type="text" maxlength="60" autocomplete="off" placeholder="Ví dụ: Phí tháng 12">
+      <p class="muted">Để trống thì lấy dòng đầu tiên làm tên.</p>
+      <div class="dialog-actions">
+        <button type="button" class="text-btn" id="rename-cancel">Huỷ</button>
+        <button class="primary" value="ok">Lưu</button>
       </div>
     </form>
   </dialog>
