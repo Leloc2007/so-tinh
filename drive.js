@@ -52,9 +52,15 @@ function loadGis() {
  * (trình duyệt chặn cửa sổ đăng nhập nếu không có thao tác).
  * firstTime: hiện màn hình xin quyền đầy đủ.
  */
-export async function signIn(firstTime = false) {
-  await loadGis();
-  await new Promise((resolve, reject) => {
+export function signIn(firstTime = false) {
+  // Safari (iPhone) chỉ cho mở cửa sổ đăng nhập nếu gọi ngay trong lúc chạm, không được qua await.
+  // Nên khi thư viện Google đã tải sẵn thì mở cửa sổ ngay lập tức.
+  const ready = window.google?.accounts?.oauth2 ? requestToken(firstTime) : loadGis().then(() => requestToken(firstTime));
+  return ready.then(fetchEmail);
+}
+
+function requestToken(firstTime) {
+  return new Promise((resolve, reject) => {
     const client = window.google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
       scope: SCOPE,
@@ -72,7 +78,6 @@ export async function signIn(firstTime = false) {
     });
     client.requestAccessToken({ prompt: firstTime ? 'consent' : '' });
   });
-  await fetchEmail();
 }
 
 // Nhớ email tài khoản: để hiện trong Cài đặt, và để lần sau Google tự chọn đúng tài khoản

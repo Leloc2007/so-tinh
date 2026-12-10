@@ -95,6 +95,7 @@ const EN = {
   'Không đồng bộ được (mất mạng?). Ghi chú vẫn được lưu trên máy.': "Couldn't sync (offline?). Notes are still saved on this device.",
   'Đã bật đồng bộ Google Drive': 'Google Drive sync is on',
   'Chưa cấp quyền Google Drive': 'Google Drive access was not granted',
+  'Trình duyệt chặn cửa sổ đăng nhập Google. Chạm lại lần nữa.': 'The browser blocked the Google sign-in window. Tap again.',
   'Tắt đồng bộ Google Drive trên máy này? Ghi chú trên máy và file trong Drive vẫn được giữ.':
     'Turn off Google Drive sync on this device? Notes here and the file in Drive are kept.',
   'Đã cập nhật ghi chú từ Google Drive': 'Notes updated from Google Drive',

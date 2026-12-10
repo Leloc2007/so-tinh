@@ -352,7 +352,10 @@ function hideToastEl(el) {
 // Hộp thoại xác nhận riêng (thay cho confirm/alert xám của trình duyệt).
 // Trả về Promise<boolean>.
 const askDlg = $('#ask');
-function ask({ icon = '?', title = '', msg = '', ok = t('Đồng ý'), cancel = t('Huỷ'), danger = false, alertOnly = false }) {
+// onOk: chạy ngay trong lúc chạm nút OK (cần cho việc mở cửa sổ đăng nhập trên iPhone)
+function ask({ icon = '?', title = '', msg = '', ok = t('Đồng ý'), cancel = t('Huỷ'), danger = false, alertOnly = false, onOk = null }) {
+  const okBtn = $('#ask-ok');
+  if (onOk) okBtn.addEventListener('click', onOk, { once: true });
   $('#ask-icon').textContent = icon;
   $('#ask-title').textContent = title;
   $('#ask-msg').textContent = msg;
@@ -364,7 +367,10 @@ function ask({ icon = '?', title = '', msg = '', ok = t('Đồng ý'), cancel = 
   askDlg.showModal();
   $('#ask-ok').focus();
   return new Promise((resolve) => {
-    askDlg.addEventListener('close', () => resolve(askDlg.returnValue === 'ok'), { once: true });
+    askDlg.addEventListener('close', () => {
+      if (onOk) okBtn.removeEventListener('click', onOk);
+      resolve(askDlg.returnValue === 'ok');
+    }, { once: true });
   });
 }
 $('#ask-cancel').addEventListener('click', () => askDlg.close('cancel'));
@@ -643,7 +649,12 @@ async function signInAndSync(firstTime) {
   try {
     await drive.signIn(firstTime);
   } catch (e) {
-    if (e.message !== 'cancelled') toast(e.message === 'offline' ? t('Không đồng bộ được (mất mạng?). Ghi chú vẫn được lưu trên máy.') : t('Chưa cấp quyền Google Drive'), 'warn');
+    const m = e.message;
+    if (m !== 'cancelled') toast(
+      m === 'offline' ? t('Không đồng bộ được (mất mạng?). Ghi chú vẫn được lưu trên máy.')
+        : m === 'popup_failed_to_open' ? t('Trình duyệt chặn cửa sổ đăng nhập Google. Chạm lại lần nữa.')
+          : t('Chưa cấp quyền Google Drive') + (m === 'denied' || m === 'access_denied' ? '' : ` (${m})`),
+      'warn');
     showDriveStatus();
     return false;
   }
@@ -654,11 +665,14 @@ async function signInAndSync(firstTime) {
 }
 
 $('#btn-drive-connect').addEventListener('click', async () => {
-  const go = await ask({
+  drive.preload();
+  let job = null;
+  await ask({
     icon: '☁', title: t('Đăng nhập Google của bạn'), ok: t('Tiếp tục'),
     msg: t('Ghi chú sẽ lưu vào Google Drive của chính bạn. Sổ Tính chỉ thấy file do nó tạo, không ai khác xem được ghi chú của bạn.'),
+    onOk: () => { job = signInAndSync(true); }, // mở cửa sổ Google ngay lúc chạm "Tiếp tục"
   });
-  if (go && await signInAndSync(true)) toast(t('Đã bật đồng bộ Google Drive'), 'cloud');
+  if (job && await job) toast(t('Đã bật đồng bộ Google Drive'), 'cloud');
 });
 $('#btn-drive-sync').addEventListener('click', () => (drive.hasToken() ? doSync({ quiet: false }) : signInAndSync(false)));
 $('#btn-sync-banner').addEventListener('click', () => signInAndSync(false));
