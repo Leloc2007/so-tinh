@@ -11,6 +11,7 @@
     try {
       var t = (JSON.parse(localStorage.getItem('sotinh.v1')) || {}).settings;
       if (t && (t.theme === 'light' || t.theme === 'dark')) document.documentElement.dataset.theme = t.theme;
+      if (t && t.lang === 'en') document.documentElement.lang = 'en';
     } catch (e) {}
   </script>
   <meta name="mobile-web-app-capable" content="yes">
@@ -31,6 +32,10 @@
       <h1><button id="note-title" class="title-btn" aria-label="Đổi tên ghi chú">Sổ Tính</button></h1>
       <button class="icon-btn" id="btn-new" aria-label="Ghi chú mới">
         <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-save" aria-label="Lưu">
+        <svg viewBox="0 0 24 24"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2z" class="fill"/><rect x="7" y="4.5" width="8" height="5" rx=".8" class="hole"/><circle cx="12" cy="15" r="2.8" class="hole"/></svg>
+        <span class="dirty" aria-hidden="true"></span>
       </button>
       <button class="icon-btn" id="btn-settings" aria-label="Cài đặt">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -126,6 +131,11 @@
         <label><input type="radio" name="theme" value="light"> Sáng</label>
         <label><input type="radio" name="theme" value="dark"> Tối</label>
       </fieldset>
+      <fieldset class="seg">
+        <legend>Ngôn ngữ</legend>
+        <label><input type="radio" name="lang" value="vi"> Tiếng Việt</label>
+        <label><input type="radio" name="lang" value="en"> English</label>
+      </fieldset>
       <div class="row" id="row-install">
         <button type="button" class="text-btn" id="btn-install-settings">Cài ứng dụng lên điện thoại / máy tính</button>
       </div>
@@ -148,6 +158,7 @@
     <form method="dialog">
       <h2>Cài Sổ Tính</h2>
       <div class="guide" data-for="ios">
+        <div data-lang="vi">
         <p>Trên iPhone / iPad:</p>
         <ol>
           <li>Mở trang này bằng <b>Safari</b>.</li>
@@ -155,30 +166,69 @@
           <li>Kéo xuống, chọn <b>Thêm vào MH chính</b> (Add to Home Screen).</li>
           <li>Bấm <b>Thêm</b>. Biểu tượng Sổ Tính sẽ xuất hiện trên màn hình chính.</li>
         </ol>
+        </div>
+        <div data-lang="en">
+        <p>On iPhone / iPad:</p>
+        <ol>
+          <li>Open this page in <b>Safari</b>.</li>
+          <li>Tap the <b>Share</b> button <span class="sym">⬆︎</span> (bottom bar, or next to the address bar).</li>
+          <li>Scroll down and choose <b>Add to Home Screen</b>.</li>
+          <li>Tap <b>Add</b>. The Sổ Tính icon appears on your home screen.</li>
+        </ol>
+        </div>
       </div>
       <div class="guide" data-for="inapp">
+        <div data-lang="vi">
         <p>Bạn đang mở trong trình duyệt của Zalo / Facebook / Messenger, nơi này không cài được ứng dụng.</p>
         <ol>
           <li>Bấm nút <b>⋯</b> hoặc <b>⋮</b> ở góc trên bên phải.</li>
           <li>Chọn <b>Mở bằng trình duyệt</b> (Chrome trên Android, Safari trên iPhone).</li>
           <li>Trong trình duyệt, bấm lại nút <b>Cài đặt</b> trong Sổ Tính.</li>
         </ol>
+        </div>
+        <div data-lang="en">
+        <p>You are in the Zalo / Facebook / Messenger browser, which cannot install apps.</p>
+        <ol>
+          <li>Tap <b>⋯</b> or <b>⋮</b> in the top right corner.</li>
+          <li>Choose <b>Open in browser</b> (Chrome on Android, Safari on iPhone).</li>
+          <li>In the browser, tap <b>Install</b> in Sổ Tính again.</li>
+        </ol>
+        </div>
         <button type="button" class="text-btn" id="btn-copy-link">Chép đường link</button>
       </div>
       <div class="guide" data-for="android">
+        <div data-lang="vi">
         <p>Trên Android (Chrome):</p>
         <ol>
           <li>Bấm nút <b>⋮</b> ở góc trên bên phải Chrome.</li>
           <li>Chọn <b>Thêm vào màn hình chính</b> hoặc <b>Cài đặt ứng dụng</b>.</li>
           <li>Bấm <b>Cài đặt</b>.</li>
         </ol>
+        </div>
+        <div data-lang="en">
+        <p>On Android (Chrome):</p>
+        <ol>
+          <li>Tap <b>⋮</b> in the top right of Chrome.</li>
+          <li>Choose <b>Add to Home screen</b> or <b>Install app</b>.</li>
+          <li>Tap <b>Install</b>.</li>
+        </ol>
+        </div>
       </div>
       <div class="guide" data-for="desktop">
+        <div data-lang="vi">
         <p>Trên máy tính (Chrome / Edge):</p>
         <ol>
           <li>Bấm biểu tượng <b>Cài đặt</b> <span class="sym">⊕</span> ở cuối thanh địa chỉ,
             hoặc menu <b>⋮</b> → <b>Truyền, lưu và chia sẻ</b> → <b>Cài đặt trang dưới dạng ứng dụng</b>.</li>
         </ol>
+        </div>
+        <div data-lang="en">
+        <p>On a computer (Chrome / Edge):</p>
+        <ol>
+          <li>Click the <b>Install</b> icon <span class="sym">⊕</span> at the end of the address bar,
+            or menu <b>⋮</b> → <b>Cast, save and share</b> → <b>Install page as app</b>.</li>
+        </ol>
+        </div>
       </div>
       <div class="dialog-actions"><button class="primary">Đã hiểu</button></div>
     </form>
@@ -187,6 +237,7 @@
   <dialog id="help" class="help">
     <form method="dialog">
       <h2>Hướng dẫn sử dụng</h2>
+      <div data-lang="vi">
 
       <h3>1. Tính toán</h3>
       <p>Mỗi dòng là một phép tính, kết quả hiện ngay bên phải.</p>
@@ -239,7 +290,8 @@
           giữ <b>⌫</b> để xoá cả dòng, giữ mũi tên để về đầu / cuối dòng.</li>
         <li><b>☰</b> xem danh sách ghi chú, <b>+</b> tạo ghi chú mới. Chạm vào <b>tên ghi chú</b> để đổi tên.</li>
         <li>Chạm vào <b>số thứ tự dòng</b> để chọn dòng đó.</li>
-        <li><b>⚙</b> đổi kiểu số (1.000,5 hoặc 1,000.5), chép cả ghi chú, xoá ghi chú.</li>
+        <li><b>Lưu</b> (hình đĩa) để lưu ngay. Có chấm nhỏ trên nút nghĩa là còn thay đổi chưa lưu; app cũng tự lưu.</li>
+        <li><b>⚙</b> đổi kiểu số (1.000,5 hoặc 1,000.5), giao diện, ngôn ngữ (Tiếng Việt / English), chép hoặc xoá ghi chú.</li>
       </ul>
 
       <h3>7. Dữ liệu và cập nhật</h3>
@@ -248,6 +300,71 @@
         <li>Khi có bản mới, app hiện <b>"Có phiên bản mới"</b>: bấm <b>Cập nhật</b>, ghi chú vẫn giữ nguyên.</li>
         <li>Xoá dữ liệu trình duyệt hoặc gỡ app sẽ mất ghi chú.</li>
       </ul>
+      </div>
+
+      <div data-lang="en">
+      <h3>1. Calculating</h3>
+      <p>Each line is one calculation; the result shows on the right.</p>
+      <table>
+        <tr><td><code>12 + 30</code></td><td>42</td></tr>
+        <tr><td><code>15 - 4</code></td><td>11</td></tr>
+        <tr><td><code>150,000 x 3</code> (or <code>*</code>, <code>×</code>)</td><td>450,000</td></tr>
+        <tr><td><code>1,000,000 / 4</code> (or <code>:</code>)</td><td>250,000</td></tr>
+        <tr><td><code>(5 + 3) x 2</code></td><td>16</td></tr>
+      </table>
+
+      <h3>2. Number shortcuts</h3>
+      <table>
+        <tr><td><code>150k</code></td><td>150,000</td></tr>
+        <tr><td><code>3tr</code> (triệu)</td><td>3,000,000</td></tr>
+        <tr><td><code>500k - 10%</code></td><td>450,000 (10% off)</td></tr>
+        <tr><td><code>200k + 8%</code></td><td>216,000 (plus 8%)</td></tr>
+        <tr><td><code>200k x 8%</code></td><td>16,000 (8% of 200k)</td></tr>
+      </table>
+      <p>Choose 1,234.5 or 1.234,5 style in <b>⚙ Settings → Number format</b>.</p>
+
+      <h3>3. Mix in words</h3>
+      <p>Words are ignored when calculating, so write notes freely:</p>
+      <table>
+        <tr><td><code>Rent: 3,500</code></td><td>3,500</td></tr>
+        <tr><td><code>5 people x 120</code></td><td>600</td></tr>
+        <tr><td><code>8500Deposit</code></td><td>8,500</td></tr>
+      </table>
+
+      <h3>4. Totals</h3>
+      <p>Type <code>Total</code> on a line to add up the lines right above it, up to the nearest empty line.
+        Leave an empty line to start a new group.</p>
+      <p><b>Total</b> at the bottom adds up every line (not counting <code>Total</code> lines).</p>
+
+      <h3>5. Reuse results</h3>
+      <table>
+        <tr><td><code>pay = 1500</code></td><td>name a number</td></tr>
+        <tr><td><code>pay x 12</code></td><td>18,000</td></tr>
+        <tr><td><code>ans / 2</code></td><td>previous line's result divided by 2</td></tr>
+      </table>
+      <p>Lines starting with <code>#</code> are comments and are not calculated.</p>
+
+      <h3>6. Controls</h3>
+      <ul>
+        <li><b>Tap a result</b> to copy it, then paste it anywhere.</li>
+        <li><b>123</b>: the app's number pad. <b>ABC</b>: your phone's keyboard for writing notes.
+          The <b>keyboard</b> button next to them shows / hides the number pad.</li>
+        <li><b>Hold</b> a key for the small character above it: hold <b>×</b> for <b>(</b>, <b>+</b> for <b>)</b>,
+          <b>÷</b> for <b>%</b>, <b>−</b> for <b>ans</b>, <b>.</b> for <b>k</b>, <b>↵</b> for <b>=</b>;
+          hold <b>⌫</b> to clear the line, hold an arrow to jump to the line start / end.</li>
+        <li><b>☰</b> lists your notes, <b>+</b> makes a new one. Tap the <b>note name</b> to rename it.</li>
+        <li>Tap a <b>line number</b> to select that line.</li>
+        <li><b>Save</b> (disk icon) saves right away. A small dot on it means changes are waiting to be saved; the app also saves by itself.</li>
+        <li><b>⚙</b> number format, theme, language, copy or delete the note.</li>
+      </ul>
+
+      <h3>7. Data and updates</h3>
+      <ul>
+        <li>Notes are stored on this device only and never sent anywhere. Works offline.</li>
+        <li>When a new version is out the app shows <b>"New version available"</b>: tap <b>Update</b>, your notes stay.</li>
+        <li>Clearing browser data or uninstalling the app deletes your notes.</li>
+      </ul>
+      </div>
 
       <div class="dialog-actions">
         <button type="button" class="text-btn" id="btn-sample">Mở ghi chú ví dụ</button>

@@ -286,3 +286,18 @@ dialog.help { width: min(560px, 94vw); max-height: 86dvh; }
 }
 #rename input:focus { border-color: var(--accent); outline: none; }
 #rename .dialog-actions { gap: 8px; }
+
+/* Ngôn ngữ */
+html[lang="en"] [data-lang="vi"], html:not([lang="en"]) [data-lang="en"] { display: none; }
+
+/* Nút Lưu */
+#btn-save { position: relative; }
+#btn-save svg .fill { fill: currentColor; stroke: none; }
+#btn-save svg .hole { fill: var(--bar); stroke: none; }
+#btn-save .dirty {
+  position: absolute; top: 8px; right: 7px; width: 9px; height: 9px; border-radius: 50%;
+  background: #ffca28; box-shadow: 0 0 0 2px var(--bar); opacity: 0; transition: opacity .15s;
+}
+#btn-save.is-dirty .dirty { opacity: 1; }
+#btn-save.saved svg { animation: pop .35s ease; }
+@keyframes pop { 50% { transform: scale(1.22); } }

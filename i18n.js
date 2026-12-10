@@ -1,0 +1,131 @@
+// Ngôn ngữ giao diện. Khoá là câu tiếng Việt gốc, giá trị là bản tiếng Anh.
+// Chữ trong HTML được dịch tự động nếu khớp một khoá ở đây;
+// trang Hướng dẫn và Cài đặt app có sẵn hai bản (data-lang="vi" / "en").
+
+const EN = {
+  // Thanh trên, menu
+  'Danh sách ghi chú': 'Notes',
+  'Đổi tên ghi chú': 'Rename note',
+  'Ghi chú mới': 'New note',
+  'Lưu': 'Save',
+  'Cài đặt': 'Settings',
+  'Thêm thao tác': 'More',
+  'Chép cả ghi chú': 'Copy whole note',
+  'Xoá hết các dòng': 'Clear all lines',
+  'Hướng dẫn sử dụng': 'How to use',
+  'Xoá ghi chú này': 'Delete this note',
+
+  // Gợi ý cài app
+  'Cài Sổ Tính như app': 'Install Sổ Tính as an app',
+  'Mở nhanh, dùng cả khi mất mạng': 'Opens fast, works offline',
+  'Ẩn gợi ý cài đặt': 'Hide install tip',
+
+  // Trang tính
+  'Ví dụ: 350000 Tiền điện': 'e.g. 350000 Electricity',
+  'Nội dung ghi chú': 'Note content',
+  'Chọn bàn phím': 'Choose keyboard',
+  'Ẩn / hiện bàn phím': 'Show / hide keypad',
+  'Chép tổng': 'Copy total',
+  'Tổng:': 'Total:',
+
+  // Bàn phím số
+  'xoá dòng': 'clear',
+  'Xoá lùi, giữ để xoá dòng': 'Backspace, hold to clear the line',
+  'Xuống dòng, giữ để gõ dấu bằng': 'New line, hold for equals sign',
+  'Nhân, giữ để mở ngoặc': 'Multiply, hold for (',
+  'Chia, giữ để gõ phần trăm': 'Divide, hold for %',
+  'Cộng, giữ để đóng ngoặc': 'Add, hold for )',
+  'Trừ, giữ để gõ kq': 'Subtract, hold for ans',
+  'Dấu thập phân, giữ để gõ k': 'Decimal point, hold for k',
+  'Lùi con trỏ, giữ để về đầu dòng': 'Cursor left, hold for line start',
+  'Tiến con trỏ, giữ để tới cuối dòng': 'Cursor right, hold for line end',
+
+  // Ngăn kéo
+  'Ghi chú': 'Notes',
+  '+ Mới': '+ New',
+
+  // Cài đặt
+  'Kiểu số': 'Number format',
+  '1.234.567,89 (Việt Nam)': '1.234.567,89 (Vietnamese)',
+  '1,234,567.89 (Quốc tế)': '1,234,567.89 (International)',
+  'Giao diện': 'Theme',
+  'Theo máy': 'System',
+  'Sáng': 'Light',
+  'Tối': 'Dark',
+  'Ngôn ngữ': 'Language',
+  'Cài ứng dụng lên điện thoại / máy tính': 'Install the app on phone / computer',
+  'Chép toàn bộ ghi chú này': 'Copy this whole note',
+  'Phiên bản': 'Version',
+  'Kiểm tra cập nhật': 'Check for updates',
+  'Xong': 'Done',
+
+  // Hộp thoại
+  'Cài Sổ Tính': 'Install Sổ Tính',
+  'Chép đường link': 'Copy link',
+  'Đã hiểu': 'Got it',
+  'Mở ghi chú ví dụ': 'Open sample note',
+  'Đóng': 'Close',
+  'Tên ghi chú': 'Note name',
+  'Ví dụ: Phí tháng 12': 'e.g. December fees',
+  'Để trống thì lấy dòng đầu tiên làm tên.': 'Leave empty to use the first line as the name.',
+  'Huỷ': 'Cancel',
+
+  // Thông báo trong app
+  'Ghi chú trống': 'Empty note',
+  'Đã chép': 'Copied',
+  'nội dung': 'the text',
+  'Đã lưu': 'Saved',
+  'Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn': 'Could not save: browser storage is full or blocked',
+  'Đã xoá dòng': 'Line cleared',
+  'Sổ Tính đã được cài trên máy này': 'Sổ Tính is already installed here',
+  'Đã cài Sổ Tính lên máy': 'Sổ Tính installed',
+  'Có thể cài lại trong ⚙ Cài đặt': 'You can install later from ⚙ Settings',
+  'Xoá ghi chú "{name}"? Không khôi phục được.': 'Delete note "{name}"? This cannot be undone.',
+  'Xoá hết các dòng của ghi chú này?': 'Clear all lines of this note?',
+  'Đã xoá hết. Bấm Ctrl+Z / lắc máy để hoàn tác nếu cần': 'Cleared. Press Ctrl+Z / shake to undo if needed',
+  'Có phiên bản mới': 'New version available',
+  'Cập nhật': 'Update',
+  'Chưa hỗ trợ cập nhật ở đây': 'Updates are not supported here',
+  'Bạn đang dùng bản mới nhất': 'You have the latest version',
+  'Không kiểm tra được, thử lại khi có mạng': 'Could not check, try again when online',
+  'lỗi': 'error',
+};
+
+let lang = 'vi';
+export const getLang = () => lang;
+
+/** Dịch một câu trong code. {name} trong câu được thay bằng vars.name */
+export function t(vi, vars) {
+  let s = lang === 'en' ? (EN[vi] ?? vi) : vi;
+  if (vars) for (const k in vars) s = s.replaceAll('{' + k + '}', vars[k]);
+  return s;
+}
+
+// Những vùng chứa nội dung người dùng: không dịch
+const SKIP = '#editor, #mirror, #results, #rows, #note-list, #note-title, #grand-value, #app-version, script, style, code, [data-lang]';
+
+/** Đổi ngôn ngữ cho toàn bộ chữ cố định trên trang */
+export function applyLang(next, root = document.body) {
+  lang = next === 'en' ? 'en' : 'vi';
+  document.documentElement.lang = lang;
+
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement?.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    n.viText ??= n.nodeValue;
+    const raw = n.viText;
+    const key = raw.trim();
+    if (!key || !(key in EN)) continue;
+    n.nodeValue = lang === 'en' ? raw.replace(key, EN[key]) : raw;
+  }
+  for (const el of root.querySelectorAll('[aria-label], [placeholder]')) {
+    for (const attr of ['aria-label', 'placeholder']) {
+      if (!el.hasAttribute(attr)) continue;
+      const store = 'vi' + attr.replace('-', '');
+      el.dataset[store] ??= el.getAttribute(attr);
+      const vi = el.dataset[store];
+      el.setAttribute(attr, lang === 'en' ? (EN[vi] ?? vi) : vi);
+    }
+  }
+}

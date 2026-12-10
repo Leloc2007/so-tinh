@@ -1,4 +1,5 @@
 import { evaluate, formatNumber, FORMATS } from './calc.js';
+import { t, applyLang, getLang } from './i18n.js';
 
 // "__BUILD__" được GitHub Actions thay bằng mã commit khi đưa lên web.
 const BUILD = '__BUILD__';
@@ -25,6 +26,30 @@ kq + 1
 
 # Dòng bắt đầu bằng # là ghi chú, không tính
 # Chạm vào kết quả để chép`;
+
+const WELCOME_EN = `Welcome to Sổ Tính
+Each line is a calculation, the result shows on the right
+
+12 + 30
+150 x 3
+1000 / 4
+(5 + 3) * 2
+
+Mix in words freely
+- 53180 Opening balance
+8500 Deposit
+3540 Nov fee
+200 Party
+Total
+
+Discount: 500 - 10%
+a = 25
+b = a * 4
+ans + 1
+
+# Lines starting with # are comments
+# Tap a result to copy it`;
+const welcome = () => (getLang() === 'en' ? WELCOME_EN : WELCOME);
 
 const $ = (s) => document.querySelector(s);
 const editor = $('#editor');
@@ -54,16 +79,29 @@ let state = load();
 let saveTimer;
 function save(now = false) {
   clearTimeout(saveTimer);
-  const write = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
-  if (now) write(); else saveTimer = setTimeout(write, 300);
+  saveBtn()?.classList.add('is-dirty');
+  if (now) return writeNow();
+  saveTimer = setTimeout(writeNow, 600);
+  return true;
 }
+function writeNow() {
+  clearTimeout(saveTimer);
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    saveBtn()?.classList.remove('is-dirty');
+    return true;
+  } catch {
+    return false;
+  }
+}
+const saveBtn = () => document.getElementById('btn-save');
 const current = () => state.notes.find((n) => n.id === state.currentId);
 const fmt = () => state.settings.format;
 
 function noteTitle(n) {
   if (n.name && n.name.trim()) return n.name.trim();
   const line = n.text.split('\n').find((l) => l.trim()) || '';
-  return line.replace(/^\s*(#|\/\/)\s*/, '').trim().slice(0, 60) || 'Ghi chú trống';
+  return line.replace(/^\s*(#|\/\/)\s*/, '').trim().slice(0, 60) || t('Ghi chú trống');
 }
 
 // ---------- Tô màu chữ ----------
@@ -115,7 +153,7 @@ function render() {
     if (l.value === null) return;
     const b = document.createElement('button');
     b.className = 'res' + (l.kind === 'total' ? ' total' : '') + (l.kind === 'error' ? ' error' : '');
-    b.textContent = l.kind === 'error' ? 'lỗi' : formatNumber(l.value, fmt());
+    b.textContent = l.kind === 'error' ? t('lỗi') : formatNumber(l.value, fmt());
     b.dataset.copy = l.kind === 'error' ? '' : b.textContent;
     b.style.width = 'auto';
     results.append(b);
@@ -239,7 +277,7 @@ async function copy(text) {
     ta.value = text; document.body.append(ta); ta.select();
     document.execCommand('copy'); ta.remove();
   }
-  toast('Đã chép ' + (text.length > 30 ? 'nội dung' : text));
+  toast(t('Đã chép') + ' ' + (text.length > 30 ? t('nội dung') : text));
 }
 
 results.addEventListener('click', (e) => {
@@ -293,7 +331,7 @@ function press(k) {
       const [s, e] = lineBounds();
       editor.setSelectionRange(s, e);
       if (s !== e) document.execCommand('delete') || (editor.setRangeText('', s, e, 'end'), editor.dispatchEvent(new Event('input')));
-      toast('Đã xoá dòng');
+      toast(t('Đã xoá dòng'));
       return;
     }
     case 'enter': insert('\n'); ensureCaretVisible(); return;
@@ -305,7 +343,7 @@ function press(k) {
     case '+': case '-': case '×': case '÷': insert(k === '-' ? '-' : k); return;
     case 'kq': {
       const before = editor.value.slice(0, editor.selectionStart);
-      insert((before && !/[\s\n(]$/.test(before) ? ' ' : '') + 'kq');
+      insert((before && !/[\s\n(]$/.test(before) ? ' ' : '') + (getLang() === 'en' ? 'ans' : 'kq'));
       return;
     }
     default: insert(k);
@@ -394,12 +432,12 @@ function openDrawer() {
     const li = document.createElement('li');
     const b = document.createElement('button');
     if (n.id === state.currentId) b.className = 'current';
-    const t = document.createElement('span'); t.className = 't'; t.textContent = noteTitle(n);
+    const tt = document.createElement('span'); tt.className = 't'; tt.textContent = noteTitle(n);
     const v = document.createElement('span'); v.className = 'v';
     v.textContent = formatNumber(evaluate(n.text, fmt()).grand, fmt());
     const d = document.createElement('span'); d.className = 'd';
-    d.textContent = new Date(n.updated).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
-    b.append(t, v, d);
+    d.textContent = new Date(n.updated).toLocaleString(getLang() === 'en' ? 'en-GB' : 'vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+    b.append(tt, v, d);
     b.onclick = () => { openNote(n.id); closeDrawer(); };
     li.append(b);
     list.append(li);
@@ -427,12 +465,14 @@ const dlg = $('#settings');
 $('#btn-settings').addEventListener('click', () => {
   for (const r of dlg.querySelectorAll('input[name=format]')) r.checked = r.value === fmt();
   for (const r of dlg.querySelectorAll('input[name=theme]')) r.checked = r.value === (state.settings.theme || 'auto');
+  for (const r of dlg.querySelectorAll('input[name=lang]')) r.checked = r.value === getLang();
   $('#row-install').hidden = isStandalone();
   dlg.showModal();
 });
 dlg.addEventListener('change', (e) => {
   if (e.target.name === 'format') { state.settings.format = e.target.value; render(); save(); }
   if (e.target.name === 'theme') { applyTheme(e.target.value); save(); }
+  if (e.target.name === 'lang') { setLang(e.target.value); save(); }
 });
 
 // ---------- Giao diện sáng / tối ----------
@@ -454,7 +494,7 @@ const openHelp = () => { if (dlg.open) dlg.close(); help.showModal(); help.scrol
 $('#btn-help-settings').addEventListener('click', openHelp);
 $('#btn-sample').addEventListener('click', () => {
   help.close();
-  const n = newNote(WELCOME);
+  const n = newNote(welcome());
   state.notes.push(n);
   openNote(n.id);
 });
@@ -482,7 +522,7 @@ function showInstallGuide() {
 }
 
 async function install() {
-  if (isStandalone()) { toast('Sổ Tính đã được cài trên máy này'); return; }
+  if (isStandalone()) { toast(t('Sổ Tính đã được cài trên máy này')); return; }
   if (installPrompt && !isInApp) {
     installPrompt.prompt();
     const { outcome } = await installPrompt.userChoice;
@@ -502,7 +542,7 @@ window.addEventListener('appinstalled', () => {
   installPrompt = null;
   banner.hidden = true;
   requestAnimationFrame(render);
-  toast('Đã cài Sổ Tính lên máy');
+  toast(t('Đã cài Sổ Tính lên máy'));
 });
 
 $('#btn-install-banner').addEventListener('click', install);
@@ -511,7 +551,7 @@ $('#btn-install-dismiss').addEventListener('click', () => {
   state.settings.installDismissed = true;
   save();
   updateBanner();
-  toast('Có thể cài lại trong ⚙ Cài đặt');
+  toast(t('Có thể cài lại trong ⚙ Cài đặt'));
 });
 $('#btn-copy-link').addEventListener('click', () => copy(location.href.split('#')[0]));
 updateBanner();
@@ -524,7 +564,7 @@ function exportNote() {
   copy(lines.join('\n'));
 }
 function deleteNote() {
-  if (!confirm('Xoá ghi chú "' + noteTitle(current()) + '"? Không khôi phục được.')) return;
+  if (!confirm(t('Xoá ghi chú "{name}"? Không khôi phục được.', { name: noteTitle(current()) }))) return;
   state.notes = state.notes.filter((n) => n.id !== state.currentId);
   if (!state.notes.length) state.notes.push(newNote());
   if (dlg.open) dlg.close();
@@ -532,11 +572,11 @@ function deleteNote() {
   save(true);
 }
 function clearLines() {
-  if (!editor.value || !confirm('Xoá hết các dòng của ghi chú này?')) return;
+  if (!editor.value || !confirm(t('Xoá hết các dòng của ghi chú này?'))) return;
   editor.focus();
   editor.select();
   if (!document.execCommand('delete')) { editor.value = ''; editor.dispatchEvent(new Event('input')); }
-  toast('Đã xoá hết. Bấm Ctrl+Z / lắc máy để hoàn tác nếu cần');
+  toast(t('Đã xoá hết. Bấm Ctrl+Z / lắc máy để hoàn tác nếu cần'));
 }
 $('#btn-export').addEventListener('click', exportNote);
 $('#btn-delete').addEventListener('click', deleteNote);
@@ -595,8 +635,8 @@ fitViewport();
 let swReg;
 let updating = false;
 function offerUpdate(worker) {
-  toast('Có phiên bản mới', {
-    label: 'Cập nhật',
+  toast(t('Có phiên bản mới'), {
+    label: t('Cập nhật'),
     run: () => {
       updating = true;
       save(true);
@@ -626,16 +666,39 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 }
 
 $('#btn-check-update').addEventListener('click', async () => {
-  if (!swReg) { toast('Chưa hỗ trợ cập nhật ở đây'); return; }
+  if (!swReg) { toast(t('Chưa hỗ trợ cập nhật ở đây')); return; }
   try {
     await swReg.update();
-    if (!swReg.installing && !swReg.waiting) toast('Bạn đang dùng bản mới nhất');
-  } catch { toast('Không kiểm tra được, thử lại khi có mạng'); }
+    if (!swReg.installing && !swReg.waiting) toast(t('Bạn đang dùng bản mới nhất'));
+  } catch { toast(t('Không kiểm tra được, thử lại khi có mạng')); }
 });
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(true); });
 window.addEventListener('pagehide', () => save(true));
 
+// ---------- Nút Lưu ----------
+$('#btn-save').addEventListener('click', () => {
+  const n = current();
+  n.text = editor.value;
+  const ok = writeNow();
+  const b = saveBtn();
+  b.classList.remove('saved'); void b.offsetWidth; b.classList.add('saved');
+  toast(ok ? t('Đã lưu') : t('Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn'));
+});
+// Ctrl+S / Cmd+S trên máy tính
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); $('#btn-save').click(); }
+});
+
+// ---------- Ngôn ngữ ----------
+function setLang(lang) {
+  state.settings.lang = lang === 'en' ? 'en' : 'vi';
+  applyLang(state.settings.lang);
+  document.querySelector('#pad [data-alt="kq"] small').textContent = getLang() === 'en' ? 'ans' : 'kq';
+  render();
+}
+
 // ---------- Khởi động ----------
+setLang(state.settings.lang || 'vi');
 setKeyboard(state.settings.keyboard === 'text' ? 'text' : 'pad');
 openNote(state.currentId);
