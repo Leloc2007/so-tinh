@@ -115,6 +115,10 @@ const EN = {
   'Xoá hết các dòng?': 'Clear all lines?',
   'Xoá hết': 'Clear all',
 
+  'Đã tải file về máy': 'File saved to this device',
+  'Trình duyệt này chưa mở được bảng chia sẻ, nên file {name} đã được lưu vào thư mục Download.\n\nĐể đưa lên Drive: mở app Google Drive → nút + → Tải lên → chọn file này.\n\nMẹo: mở Sổ Tính bằng Chrome (Android) hoặc Safari (iPhone) thì bấm một lần là lưu thẳng lên Drive.':
+    "This browser can't open the share sheet, so {name} was saved to your Downloads folder.\n\nTo put it on Drive: open the Google Drive app → + → Upload → pick this file.\n\nTip: open Sổ Tính in Chrome (Android) or Safari (iPhone) to save straight to Drive in one tap.",
+
   // Sao lưu
   'Sao lưu lên mây': 'Cloud backup',
   'Sao lưu tất cả ghi chú': 'Back up all notes',

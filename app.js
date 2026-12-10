@@ -684,20 +684,25 @@ $('#btn-backup').addEventListener('click', async () => {
   const txt = new File([json], name.replace(/\.json$/, '.txt'), { type: 'text/plain' });
   const mobile = window.matchMedia('(pointer: coarse)').matches;
   let done = false;
+  let why = ''; // lý do không mở được bảng chia sẻ, để báo lỗi
   // Điện thoại: mở bảng chia sẻ để chọn Google Drive / Lưu vào Tệp (iCloud) / Zalo...
-  if (mobile && navigator.share) {
-    const shareFile = navigator.canShare?.({ files: [file] }) ? file
-      : navigator.canShare?.({ files: [txt] }) ? txt : null;
-    if (shareFile) {
+  if (mobile) {
+    if (!navigator.share) why = 'no-share';
+    else {
+      const can = (f) => (navigator.canShare ? navigator.canShare({ files: [f] }) : true);
+      // Ưu tiên .txt: Chrome Android không cho chia sẻ .json; iPhone nhận cả hai
+      const shareFile = can(txt) ? txt : can(file) ? file : null;
+      // Một số trình duyệt báo "không hỗ trợ" nhưng vẫn chia sẻ được, nên vẫn thử
       try {
-        await navigator.share({ files: [shareFile], title: shareFile.name });
+        await navigator.share({ files: [shareFile || txt], title: (shareFile || txt).name });
         done = true;
       } catch (e) {
         if (e.name === 'AbortError') return; // người dùng đóng bảng chia sẻ
+        why = (shareFile ? '' : 'no-files ') + e.name;
       }
     }
   }
-  // Máy tính (hoặc không chia sẻ được): tải file về, rồi kéo vào Drive / iCloud
+  // Máy tính (hoặc không chia sẻ được): tải file về, rồi đưa lên Drive / iCloud
   if (!done) {
     const url = URL.createObjectURL(file);
     const a = Object.assign(document.createElement('a'), { href: url, download: name });
@@ -707,8 +712,22 @@ $('#btn-backup').addEventListener('click', async () => {
   state.settings.lastBackup = Date.now();
   writeNow();
   showBackupStatus();
-  toast(done ? t('Đã lưu file sao lưu') : t('Đã tải file sao lưu về máy (thư mục Download)'), 'ok');
+  if (done || !mobile) { toast(done ? t('Đã lưu file sao lưu') : t('Đã tải file sao lưu về máy (thư mục Download)'), 'ok'); return; }
+  // Điện thoại mà không chia sẻ được: chỉ cách đưa file lên Drive bằng tay
+  ask({
+    icon: '⤓', alertOnly: true, ok: t('Đã hiểu'), title: t('Đã tải file về máy'),
+    msg: t('Trình duyệt này chưa mở được bảng chia sẻ, nên file {name} đã được lưu vào thư mục Download.\n\nĐể đưa lên Drive: mở app Google Drive → nút + → Tải lên → chọn file này.\n\nMẹo: mở Sổ Tính bằng Chrome (Android) hoặc Safari (iPhone) thì bấm một lần là lưu thẳng lên Drive.', { name })
+      + '\n\n(' + why + ' · ' + browserName() + ')',
+  });
 });
+
+// Tên trình duyệt ngắn gọn, để biết máy nào chưa chia sẻ được file
+function browserName() {
+  const ua = navigator.userAgent;
+  const m = ua.match(/(MiuiBrowser|XiaoMi|SamsungBrowser|Zalo|FBAN|FB_IAB|Instagram|CocCoc|coc_coc_browser|OPR|EdgA|Firefox|CriOS|FxiOS|Chrome)\/?([\d.]*)/);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches ? ' app' : '';
+  return (m ? m[1] + ' ' + m[2].split('.')[0] : /iPhone|iPad/.test(ua) ? 'Safari' : 'web') + standalone;
+}
 
 const restoreInput = $('#restore-file');
 $('#btn-restore').addEventListener('click', () => { restoreInput.value = ''; restoreInput.click(); });
