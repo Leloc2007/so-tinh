@@ -52,6 +52,12 @@
       </div>
     </header>
 
+    <div id="storage-warning" class="warn-banner" hidden>
+      <span id="warn-inapp">⚠ Trình duyệt trong Zalo/Facebook có thể xoá ghi chú khi đóng. Hãy mở bằng Chrome/Safari.</span>
+      <span id="warn-nostore">⚠ Trình duyệt này không lưu được ghi chú (có thể đang ở chế độ ẩn danh).</span>
+      <button class="link-btn" id="btn-warning-how">Cách khắc phục</button>
+    </div>
+
     <div id="install-banner" class="install-banner" hidden>
       <img src="icons/icon-192.png" alt="">
       <div class="ib-text">
@@ -133,6 +139,7 @@
       </fieldset>
       <fieldset class="seg">
         <legend>Ngôn ngữ</legend>
+        <label><input type="radio" name="lang" value="auto"> Theo máy</label>
         <label><input type="radio" name="lang" value="vi"> Tiếng Việt</label>
         <label><input type="radio" name="lang" value="en"> English</label>
       </fieldset>

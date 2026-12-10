@@ -301,3 +301,18 @@ html[lang="en"] [data-lang="vi"], html:not([lang="en"]) [data-lang="en"] { displ
 #btn-save.is-dirty .dirty { opacity: 1; }
 #btn-save.saved svg { animation: pop .35s ease; }
 @keyframes pop { 50% { transform: scale(1.22); } }
+
+/* Cảnh báo trình duyệt không giữ dữ liệu */
+.warn-banner {
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center;
+  padding: 8px 12px; font-size: 13.5px; line-height: 1.35;
+  background: #fef3c7; color: #78350f; border-bottom: 1px solid #fcd34d;
+}
+.warn-banner[hidden], .warn-banner span[hidden] { display: none; }
+.warn-banner .link-btn { color: #92400e; font-weight: 600; }
+:root[data-theme="dark"] .warn-banner { background: #3a2a05; color: #fde68a; border-color: #5c4310; }
+:root[data-theme="dark"] .warn-banner .link-btn { color: #fcd34d; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .warn-banner { background: #3a2a05; color: #fde68a; border-color: #5c4310; }
+  :root:not([data-theme="light"]) .warn-banner .link-btn { color: #fcd34d; }
+}

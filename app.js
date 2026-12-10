@@ -1,9 +1,18 @@
 import { evaluate, formatNumber, FORMATS } from './calc.js';
 import { t, applyLang, getLang } from './i18n.js';
+import { loadState, saveState, requestPersist, storageWorks } from './storage.js';
 
 // "__BUILD__" được GitHub Actions thay bằng mã commit khi đưa lên web.
 const BUILD = '__BUILD__';
-const STORE_KEY = 'sotinh.v1';
+
+// Ngôn ngữ của máy: tiếng Việt nếu máy đặt tiếng Việt, còn lại tiếng Anh
+function deviceLang() {
+  const list = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
+  return list.some((l) => l.toLowerCase().startsWith('vi')) ? 'vi' : 'en';
+}
+// settings.lang: 'auto' (theo máy, mặc định) | 'vi' | 'en'
+const langPref = () => (state?.settings.lang === 'vi' || state?.settings.lang === 'en' ? state.settings.lang : 'auto');
+const wantedLang = () => (langPref() === 'auto' ? deviceLang() : langPref());
 
 const WELCOME = `Chào mừng đến Sổ Tính
 Mỗi dòng là một phép tính, kết quả hiện bên phải
@@ -49,7 +58,7 @@ ans + 1
 
 # Lines starting with # are comments
 # Tap a result to copy it`;
-const welcome = () => (getLang() === 'en' ? WELCOME_EN : WELCOME);
+const welcome = () => (wantedLang() === 'en' ? WELCOME_EN : WELCOME);
 
 const $ = (s) => document.querySelector(s);
 const editor = $('#editor');
@@ -62,37 +71,39 @@ const scroller = $('#scroller');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const newNote = (text = '') => ({ id: uid(), text, updated: Date.now() });
 
-function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (s && Array.isArray(s.notes) && s.notes.length) {
-      s.settings ??= { format: 'vn' };
-      if (!s.notes.some((n) => n.id === s.currentId)) s.currentId = s.notes[0].id;
-      return s;
-    }
-  } catch { /* dữ liệu hỏng thì tạo mới */ }
-  const first = newNote(WELCOME);
-  return { notes: [first], currentId: first.id, settings: { format: 'vn' } };
+// Dữ liệu lưu ở cả localStorage và IndexedDB (xem storage.js); mở app lấy bản mới nhất.
+let state = await loadState();
+// Lần đầu mở app (chưa có dữ liệu): tạo ghi chú ví dụ và mở trang Hướng dẫn.
+// Các lần sau: mở lại đúng ghi chú, vị trí cuộn và con trỏ lần trước.
+const firstRun = !state;
+if (state) {
+  state.settings ??= {};
+  // Giá trị lạ (dữ liệu cũ, hỏng) thì quay về mặc định để app không lỗi
+  if (!FORMATS[state.settings.format]) state.settings.format = wantedLang() === 'en' ? 'us' : 'vn';
+  state.notes = state.notes.filter((n) => n && typeof n.text === 'string' && n.id);
+  if (!state.notes.length) state.notes.push(newNote());
+  if (!state.notes.some((n) => n.id === state.currentId)) state.currentId = state.notes[0].id;
+} else {
+  state = { notes: [], settings: { format: 'vn', lang: 'auto' } };
+  state.settings.format = wantedLang() === 'en' ? 'us' : 'vn';
+  const first = newNote(welcome());
+  state.notes.push(first);
+  state.currentId = first.id;
 }
 
-let state = load();
 let saveTimer;
 function save(now = false) {
   clearTimeout(saveTimer);
   saveBtn()?.classList.add('is-dirty');
   if (now) return writeNow();
-  saveTimer = setTimeout(writeNow, 600);
+  saveTimer = setTimeout(writeNow, 250);
   return true;
 }
 function writeNow() {
   clearTimeout(saveTimer);
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(state));
-    saveBtn()?.classList.remove('is-dirty');
-    return true;
-  } catch {
-    return false;
-  }
+  const ok = saveState(state);
+  if (ok) saveBtn()?.classList.remove('is-dirty');
+  return ok;
 }
 const saveBtn = () => document.getElementById('btn-save');
 const current = () => state.notes.find((n) => n.id === state.currentId);
@@ -236,13 +247,35 @@ function ensureCaretVisible() {
   }
 }
 
-function openNote(id) {
+function openNote(id, restore = false) {
   state.currentId = id;
-  editor.value = current().text;
-  scroller.scrollTop = 0;
+  const n = current();
+  editor.value = n.text;
   render();
+  // Mở lại đúng chỗ đang làm dở (vị trí cuộn, con trỏ) khi khởi động app
+  scroller.scrollTop = restore ? n.scroll || 0 : 0;
+  if (restore && Number.isInteger(n.caret)) {
+    const c = Math.min(n.caret, editor.value.length);
+    editor.setSelectionRange(c, c);
+    editor.dataset.touched = '1';
+  }
   save();
 }
+
+// Nhớ vị trí cuộn và con trỏ của ghi chú đang mở
+let posTimer;
+function rememberPos() {
+  clearTimeout(posTimer);
+  posTimer = setTimeout(() => {
+    const n = current();
+    if (!n) return;
+    n.scroll = Math.round(scroller.scrollTop);
+    if (document.activeElement === editor) n.caret = editor.selectionStart;
+    save();
+  }, 400);
+}
+scroller.addEventListener('scroll', rememberPos, { passive: true });
+document.addEventListener('selectionchange', () => { if (document.activeElement === editor) rememberPos(); });
 
 editor.addEventListener('input', () => {
   const n = current();
@@ -465,7 +498,7 @@ const dlg = $('#settings');
 $('#btn-settings').addEventListener('click', () => {
   for (const r of dlg.querySelectorAll('input[name=format]')) r.checked = r.value === fmt();
   for (const r of dlg.querySelectorAll('input[name=theme]')) r.checked = r.value === (state.settings.theme || 'auto');
-  for (const r of dlg.querySelectorAll('input[name=lang]')) r.checked = r.value === getLang();
+  for (const r of dlg.querySelectorAll('input[name=lang]')) r.checked = r.value === langPref();
   $('#row-install').hidden = isStandalone();
   dlg.showModal();
 });
@@ -474,6 +507,8 @@ dlg.addEventListener('change', (e) => {
   if (e.target.name === 'theme') { applyTheme(e.target.value); save(); }
   if (e.target.name === 'lang') { setLang(e.target.value); save(); }
 });
+// Người dùng đổi ngôn ngữ của máy khi app đang mở
+window.addEventListener('languagechange', () => { if (langPref() === 'auto') setLang('auto'); });
 
 // ---------- Giao diện sáng / tối ----------
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -510,7 +545,7 @@ let installPrompt = null;
 const banner = $('#install-banner');
 function updateBanner() {
   const canOffer = installPrompt || isIOS || isInApp;
-  banner.hidden = isStandalone() || state.settings.installDismissed || !canOffer;
+  banner.hidden = isStandalone() || state.settings.installDismissed || !canOffer || !$('#storage-warning').hidden;
   requestAnimationFrame(render);
 }
 
@@ -554,6 +589,17 @@ $('#btn-install-dismiss').addEventListener('click', () => {
   toast(t('Có thể cài lại trong ⚙ Cài đặt'));
 });
 $('#btn-copy-link').addEventListener('click', () => copy(location.href.split('#')[0]));
+
+// ---------- Cảnh báo khi trình duyệt không giữ được dữ liệu ----------
+const canStore = storageWorks();
+const warning = $('#storage-warning');
+warning.hidden = !(isInApp || !canStore);
+$('#warn-inapp').hidden = !isInApp;
+$('#warn-nostore').hidden = isInApp;
+$('#btn-warning-how').addEventListener('click', () => {
+  if (isInApp) showInstallGuide();
+  else alert(t('Trình duyệt này không giữ được dữ liệu (thường do chế độ ẩn danh). Hãy tắt ẩn danh, mở link bằng Chrome/Safari, và nên cài Sổ Tính lên màn hình chính.'));
+});
 updateBanner();
 function exportNote() {
   const lines = editor.value.split('\n').map((ln, i) => {
@@ -673,8 +719,10 @@ $('#btn-check-update').addEventListener('click', async () => {
   } catch { toast(t('Không kiểm tra được, thử lại khi có mạng')); }
 });
 
+// Lưu ngay khi rời app (chuyển app, khoá máy, đóng tab)
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(true); });
 window.addEventListener('pagehide', () => save(true));
+window.addEventListener('blur', () => save(true));
 
 // ---------- Nút Lưu ----------
 $('#btn-save').addEventListener('click', () => {
@@ -691,14 +739,22 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- Ngôn ngữ ----------
-function setLang(lang) {
-  state.settings.lang = lang === 'en' ? 'en' : 'vi';
-  applyLang(state.settings.lang);
+// pref: 'auto' = theo ngôn ngữ của máy, hoặc 'vi' / 'en'
+function setLang(pref) {
+  state.settings.lang = pref === 'vi' || pref === 'en' ? pref : 'auto';
+  applyLang(wantedLang());
   document.querySelector('#pad [data-alt="kq"] small').textContent = getLang() === 'en' ? 'ans' : 'kq';
   render();
 }
 
 // ---------- Khởi động ----------
-setLang(state.settings.lang || 'vi');
+setLang(state.settings.lang);
 setKeyboard(state.settings.keyboard === 'text' ? 'text' : 'pad');
-openNote(state.currentId);
+openNote(state.currentId, true);
+writeNow();
+requestPersist();
+if (firstRun) {
+  state.settings.seenHelp = true;
+  writeNow();
+  requestAnimationFrame(openHelp);
+}

@@ -81,3 +81,14 @@ test('biến, kq, tổng, ghi chú', () => {
   const { grand } = evaluate('1\n2\nTổng\n3');
   assert.equal(grand, 6);
 });
+
+test('các ví dụ trong hướng dẫn English (kiểu số 1,234.5)', () => {
+  assert.equal(one('1,250.75', 'us'), 1250.75);
+  assert.equal(one('15k', 'us'), 15000);
+  assert.equal(one('250 - 10%', 'us'), 225);
+  assert.equal(one('Rent: 1200', 'us'), 1200);
+  assert.equal(one('5 people x 12', 'us'), 60);
+  assert.equal(one('Coffee 4.5 + cake 3', 'us'), 7.5);
+  assert.deepEqual(vals('salary = 4500\nsalary x 12\nans / 2', 'us'), [4500, 54000, 27000]);
+  assert.equal(vals('Rent 1200\nElectricity 85\nInternet 45\nTotal', 'us')[3], 1330);
+});

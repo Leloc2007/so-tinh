@@ -75,6 +75,13 @@ const EN = {
   'Đã chép': 'Copied',
   'nội dung': 'the text',
   'Đã lưu': 'Saved',
+  '⚠ Trình duyệt trong Zalo/Facebook có thể xoá ghi chú khi đóng. Hãy mở bằng Chrome/Safari.':
+    '⚠ The Zalo/Facebook browser may erase your notes when closed. Open in Chrome/Safari instead.',
+  '⚠ Trình duyệt này không lưu được ghi chú (có thể đang ở chế độ ẩn danh).':
+    '⚠ This browser cannot save notes (private mode?).',
+  'Cách khắc phục': 'How to fix',
+  'Trình duyệt này không giữ được dữ liệu (thường do chế độ ẩn danh). Hãy tắt ẩn danh, mở link bằng Chrome/Safari, và nên cài Sổ Tính lên màn hình chính.':
+    'This browser does not keep data (usually private mode). Turn off private mode, open the link in Chrome/Safari, and install Sổ Tính on your home screen.',
   'Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn': 'Could not save: browser storage is full or blocked',
   'Đã xoá dòng': 'Line cleared',
   'Sổ Tính đã được cài trên máy này': 'Sổ Tính is already installed here',
