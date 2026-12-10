@@ -331,12 +331,22 @@ function toast(msg, action, kind) {
   }
   // chạy lại hiệu ứng trượt lên mỗi lần hiện
   el.classList.remove('out');
-  el.hidden = true; void el.offsetWidth; el.hidden = false;
+  hideToastEl(el); void el.offsetWidth; showToastEl(el);
   clearTimeout(toastTimer);
   if (!action) toastTimer = setTimeout(() => {
     el.classList.add('out');
-    toastTimer = setTimeout(() => { el.hidden = true; el.classList.remove('out'); }, 220);
+    toastTimer = setTimeout(() => { hideToastEl(el); el.classList.remove('out'); }, 220);
   }, 2200);
+}
+// Thông báo nằm ở "lớp trên cùng" (popover), nên hiện đè lên cả hộp thoại Cài đặt / Hướng dẫn.
+// Mỗi lần hiện lại thì đưa lên trên cùng, phía trên hộp thoại mở sau nó.
+function showToastEl(el) {
+  el.hidden = false;
+  if (el.showPopover) { try { el.showPopover(); } catch {} }
+}
+function hideToastEl(el) {
+  if (el.hidePopover) { try { el.hidePopover(); } catch {} }
+  el.hidden = true;
 }
 
 // Hộp thoại xác nhận riêng (thay cho confirm/alert xám của trình duyệt).

@@ -396,3 +396,6 @@ dialog.ask.alert #ask-cancel { display: none; }
 #toast .toast-ico.cloud { background: #0ea5e9; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 24px) scale(.9); } }
 @keyframes toast-out { to { opacity: 0; transform: translate(-50%, 16px) scale(.95); } }
+
+/* Thông báo dạng popover: bỏ khung mặc định của trình duyệt, giữ vị trí cũ */
+#toast[popover] { top: auto; right: auto; margin: 0; border: 0; overflow: visible; color: #fff; }
