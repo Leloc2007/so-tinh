@@ -563,6 +563,8 @@ $('#btn-settings').addEventListener('click', () => {
   showBackupStatus();
   showDriveStatus();
   dlg.showModal();
+  // Tải sẵn thư viện đăng nhập Google, để cửa sổ đăng nhập không bị chặn sau hộp thoại xác nhận
+  if (drive.driveConfigured()) drive.preload();
 });
 
 // ---------- Tự đồng bộ Google Drive ----------
@@ -576,7 +578,6 @@ function showDriveStatus() {
   const box = $('#drive-box');
   box.hidden = !drive.driveConfigured();
   if (box.hidden) return;
-  if (dlg.open) drive.preload();
   const on = driveOn();
   const el = $('#drive-status');
   $('#btn-drive-connect').hidden = on;
@@ -1010,6 +1011,7 @@ openNote(state.currentId, true);
 writeNow();
 requestPersist();
 showDriveStatus(); // bật đồng bộ Drive thì hiện dải "Chạm để đồng bộ"
+if (driveOn()) drive.preload();
 if (firstRun) {
   state.settings.seenHelp = true;
   writeNow();
