@@ -121,6 +121,7 @@ const EN = {
 
   'Chính sách bảo mật': 'Privacy policy',
 
+  'Bản': 'Version',
   // Sao lưu
   'Sao lưu lên mây': 'Cloud backup',
   'Sao lưu tất cả ghi chú': 'Back up all notes',

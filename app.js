@@ -925,7 +925,15 @@ rename.addEventListener('close', () => {
   n.updated = Date.now();
   render(); save();
 });
-$('#app-version').textContent = BUILD.startsWith('__') ? 'dev' : BUILD;
+// Hiện gọn ngày giờ của bản (giờ máy), mã đầy đủ để trong tooltip
+$('#app-version').textContent = (() => {
+  const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/.exec(BUILD);
+  if (!m) return 'dev';
+  const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]));
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+})();
+$('#app-version').title = BUILD;
 
 // ---------- Khung nhìn khi bàn phím điện thoại bật (nhất là iOS) ----------
 const vv = window.visualViewport;
@@ -1021,7 +1029,7 @@ openNote(state.currentId, true);
 writeNow();
 requestPersist();
 showDriveStatus(); // bật đồng bộ Drive thì hiện dải "Chạm để đồng bộ"
-if (driveOn()) drive.preload();
+if (driveOn()) { drive.preload(); doSync(); } // còn đăng nhập thì đồng bộ ngay khi mở app
 if (firstRun) {
   state.settings.seenHelp = true;
   writeNow();

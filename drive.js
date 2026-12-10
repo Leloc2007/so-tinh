@@ -3,8 +3,9 @@
 // - Đăng nhập bằng Google Identity Services (chạy hoàn toàn trên trình duyệt, không cần máy chủ).
 // - Quyền "drive.file": app chỉ thấy file do chính app tạo, không đọc được file khác trong Drive.
 // - Dữ liệu nằm trong 1 file SoTinh-dongbo.json ở Drive (người dùng nhìn thấy, tải về được).
-// - Mã đăng nhập có hạn 1 giờ; hết hạn thì người dùng chạm "Đồng bộ" để lấy lại
-//   (Google không cho web lấy lại ngầm mà không có thao tác của người dùng).
+// - Mã đăng nhập có hạn 1 giờ, được nhớ trên máy để mở lại app trong giờ đó không phải đăng nhập.
+//   Hết hạn thì người dùng chạm "Đồng bộ" một lần; Google nhớ tài khoản nên cửa sổ tự đóng
+//   (Google không cho web tự lấy mã mới mà không có thao tác của người dùng).
 
 import { GOOGLE_CLIENT_ID } from './config.js';
 import { makeBackup, mergeSync, sameContent } from './backup.js';
@@ -14,9 +15,15 @@ const FILE_NAME = 'SoTinh-dongbo.json';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 
-let token = null;
-let tokenExp = 0;
+const KEY = 'sotinh.drive'; // { token, exp, email }
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+let token = saved.token || null;
+let tokenExp = saved.exp || 0;
+let email = saved.email || '';
 let fileId = null;
+const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({ token, exp: tokenExp, email })); } catch {} };
+const forget = () => { token = null; tokenExp = 0; try { localStorage.removeItem(KEY); } catch {} };
 let gisPromise = null;
 
 export const driveConfigured = () => !!GOOGLE_CLIENT_ID;
@@ -53,24 +60,35 @@ export async function signIn(firstTime = false) {
         if (!window.google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return reject(new Error('denied'));
         token = r.access_token;
         tokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+        remember();
         resolve();
       },
+      // Gợi ý đúng tài khoản lần trước, để Google không hỏi chọn tài khoản nữa
+      login_hint: email || undefined,
       error_callback: (e) => reject(new Error(e?.type === 'popup_closed' ? 'cancelled' : e?.type || 'popup')),
     });
     client.requestAccessToken({ prompt: firstTime ? 'consent' : '' });
   });
+  if (!email) {
+    // Nhớ email tài khoản để lần sau Google tự chọn
+    try {
+      const r = await api(`${API}/about?fields=user(emailAddress)`);
+      email = (await r.json()).user?.emailAddress || '';
+      remember();
+    } catch {}
+  }
 }
 
 export function signOut() {
   if (token && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(token, () => {});
-  token = null;
-  tokenExp = 0;
+  forget();
+  email = '';
   fileId = null;
 }
 
 async function api(url, opts = {}) {
   const res = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
-  if (res.status === 401) { token = null; throw new Error('auth'); }
+  if (res.status === 401) { forget(); throw new Error('auth'); }
   if (!res.ok) throw new Error('http-' + res.status);
   return res;
 }
