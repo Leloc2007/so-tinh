@@ -28,7 +28,7 @@ jobs:
       - name: Chuẩn bị thư mục web
         run: |
           mkdir _site
-          cp -r index.html style.css app.js calc.js i18n.js storage.js sw.js manifest.webmanifest icons _site/
+          cp -r index.html style.css app.js calc.js i18n.js storage.js backup.js sw.js manifest.webmanifest icons _site/
           BUILD="$(date -u +%Y%m%d%H%M)-${GITHUB_SHA::7}"
           sed -i "s/__BUILD__/$BUILD/g" _site/sw.js _site/app.js
       - uses: actions/configure-pages@v5

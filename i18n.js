@@ -80,6 +80,22 @@ const EN = {
   '⚠ Trình duyệt này không lưu được ghi chú (có thể đang ở chế độ ẩn danh).':
     '⚠ This browser cannot save notes (private mode?).',
   'Cách khắc phục': 'How to fix',
+
+  // Sao lưu
+  'Sao lưu lên mây': 'Cloud backup',
+  'Sao lưu tất cả ghi chú': 'Back up all notes',
+  'Trong bảng chia sẻ, chọn Google Drive, hoặc Lưu vào Tệp → iCloud Drive (iPhone).':
+    'In the share sheet, choose Google Drive, or Save to Files → iCloud Drive (iPhone).',
+  'Khôi phục từ file sao lưu': 'Restore from backup file',
+  'Chưa sao lưu lần nào': 'Never backed up',
+  'Sao lưu gần nhất: {date}': 'Last backup: {date}',
+  'Đã hơn 7 ngày chưa sao lưu': 'Not backed up for over 7 days',
+  'Đã lưu file sao lưu': 'Backup file saved',
+  'File này không phải bản sao lưu của Sổ Tính': 'This is not a Sổ Tính backup file',
+  'Khôi phục {count} ghi chú từ bản sao lưu ngày {date}?\n\nGhi chú đang có vẫn được giữ. Ghi chú trùng sẽ lấy bản sửa gần đây hơn.':
+    'Restore {count} notes from the backup of {date}?\n\nYour current notes are kept. For duplicates, the most recently edited version wins.',
+  'Đã khôi phục: thêm {added}, cập nhật {updated} ghi chú': 'Restored: {added} added, {updated} updated',
+  'Bản sao lưu không có gì mới so với máy này': 'The backup has nothing newer than this device',
   'Trình duyệt này không giữ được dữ liệu (thường do chế độ ẩn danh). Hãy tắt ẩn danh, mở link bằng Chrome/Safari, và nên cài Sổ Tính lên màn hình chính.':
     'This browser does not keep data (usually private mode). Turn off private mode, open the link in Chrome/Safari, and install Sổ Tính on your home screen.',
   'Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn': 'Could not save: browser storage is full or blocked',

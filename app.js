@@ -1,6 +1,7 @@
 import { evaluate, formatNumber, FORMATS, LABEL_WORDS } from './calc.js';
 import { t, applyLang, getLang } from './i18n.js';
 import { loadState, saveState, requestPersist, storageWorks } from './storage.js';
+import { makeBackup, backupFileName, parseBackup, mergeBackup } from './backup.js';
 
 // "__BUILD__" được GitHub Actions thay bằng mã commit khi đưa lên web.
 const BUILD = '__BUILD__';
@@ -511,7 +512,73 @@ $('#btn-settings').addEventListener('click', () => {
   for (const r of dlg.querySelectorAll('input[name=theme]')) r.checked = r.value === (state.settings.theme || 'auto');
   for (const r of dlg.querySelectorAll('input[name=lang]')) r.checked = r.value === langPref();
   $('#row-install').hidden = isStandalone();
+  showBackupStatus();
   dlg.showModal();
+});
+
+// ---------- Sao lưu lên mây (Google Drive / iCloud Drive) qua file ----------
+const dateStr = (ms) => new Date(ms).toLocaleString(getLang() === 'en' ? 'en-GB' : 'vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+function showBackupStatus() {
+  const el = $('#backup-status');
+  const last = state.settings.lastBackup;
+  const old = !last || Date.now() - last > 7 * 864e5;
+  el.textContent = last ? t('Sao lưu gần nhất: {date}', { date: dateStr(last) }) : t('Chưa sao lưu lần nào');
+  if (last && old) el.textContent += ' · ' + t('Đã hơn 7 ngày chưa sao lưu');
+  el.classList.toggle('warn', old);
+}
+
+$('#btn-backup').addEventListener('click', async () => {
+  current().text = editor.value;
+  writeNow();
+  const json = JSON.stringify(makeBackup(state), null, 1);
+  const name = backupFileName();
+  const file = new File([json], name, { type: 'application/json' });
+  const mobile = window.matchMedia('(pointer: coarse)').matches;
+  let done = false;
+  // Điện thoại: mở bảng chia sẻ để chọn Google Drive / Lưu vào Tệp (iCloud) / Zalo...
+  if (mobile && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: name });
+      done = true;
+    } catch (e) {
+      if (e.name === 'AbortError') return; // người dùng đóng bảng chia sẻ
+    }
+  }
+  // Máy tính (hoặc không chia sẻ được): tải file về, rồi kéo vào Drive / iCloud
+  if (!done) {
+    const url = URL.createObjectURL(file);
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+  state.settings.lastBackup = Date.now();
+  writeNow();
+  showBackupStatus();
+  toast(t('Đã lưu file sao lưu'));
+});
+
+const restoreInput = $('#restore-file');
+$('#btn-restore').addEventListener('click', () => { restoreInput.value = ''; restoreInput.click(); });
+restoreInput.addEventListener('change', async () => {
+  const f = restoreInput.files?.[0];
+  if (!f) return;
+  let backup;
+  try {
+    backup = parseBackup(await f.text());
+  } catch {
+    toast(t('File này không phải bản sao lưu của Sổ Tính'));
+    return;
+  }
+  const msg = t('Khôi phục {count} ghi chú từ bản sao lưu ngày {date}?\n\nGhi chú đang có vẫn được giữ. Ghi chú trùng sẽ lấy bản sửa gần đây hơn.',
+    { count: backup.notes.length, date: dateStr(backup.exportedAt || f.lastModified) });
+  if (!confirm(msg)) return;
+  current().text = editor.value;
+  const r = mergeBackup(state, backup);
+  writeNow();
+  openNote(state.currentId);
+  toast(r.added || r.updated
+    ? t('Đã khôi phục: thêm {added}, cập nhật {updated} ghi chú', r)
+    : t('Bản sao lưu không có gì mới so với máy này'));
 });
 dlg.addEventListener('change', (e) => {
   if (e.target.name === 'format') { state.settings.format = e.target.value; render(); save(); }
@@ -755,6 +822,7 @@ function setLang(pref) {
   state.settings.lang = pref === 'vi' || pref === 'en' ? pref : 'auto';
   applyLang(wantedLang());
   document.querySelector('#pad [data-alt="kq"] small').textContent = getLang() === 'en' ? 'ans' : 'kq';
+  showBackupStatus();
   render();
 }
 
