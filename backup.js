@@ -72,7 +72,8 @@ export function mergeSync(state, remote) {
 
 /** Tên file, vd. SoTinh-saoluu-2026-12-10.json */
 export function backupFileName(now = new Date()) {
-  const d = now.toISOString().slice(0, 10);
+  const p = (n) => String(n).padStart(2, '0');
+  const d = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
   return `SoTinh-saoluu-${d}.json`;
 }
 

@@ -146,6 +146,7 @@ const EN = {
   'Bạn đang dùng bản mới nhất': 'You have the latest version',
   'Không kiểm tra được, thử lại khi có mạng': 'Could not check, try again when online',
   'lỗi': 'error',
+  'Đã tải file sao lưu về máy (thư mục Download)': 'Backup file downloaded (Download folder)',
 };
 
 let lang = 'vi';

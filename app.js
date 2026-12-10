@@ -668,15 +668,21 @@ $('#btn-backup').addEventListener('click', async () => {
   const json = JSON.stringify(makeBackup(state), null, 1);
   const name = backupFileName();
   const file = new File([json], name, { type: 'application/json' });
+  // Chrome Android không cho chia sẻ file .json, nên trên điện thoại gửi bản .txt (cùng nội dung)
+  const txt = new File([json], name.replace(/\.json$/, '.txt'), { type: 'text/plain' });
   const mobile = window.matchMedia('(pointer: coarse)').matches;
   let done = false;
   // Điện thoại: mở bảng chia sẻ để chọn Google Drive / Lưu vào Tệp (iCloud) / Zalo...
-  if (mobile && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: name });
-      done = true;
-    } catch (e) {
-      if (e.name === 'AbortError') return; // người dùng đóng bảng chia sẻ
+  if (mobile && navigator.share) {
+    const shareFile = navigator.canShare?.({ files: [file] }) ? file
+      : navigator.canShare?.({ files: [txt] }) ? txt : null;
+    if (shareFile) {
+      try {
+        await navigator.share({ files: [shareFile], title: shareFile.name });
+        done = true;
+      } catch (e) {
+        if (e.name === 'AbortError') return; // người dùng đóng bảng chia sẻ
+      }
     }
   }
   // Máy tính (hoặc không chia sẻ được): tải file về, rồi kéo vào Drive / iCloud
@@ -689,7 +695,7 @@ $('#btn-backup').addEventListener('click', async () => {
   state.settings.lastBackup = Date.now();
   writeNow();
   showBackupStatus();
-  toast(t('Đã lưu file sao lưu'), 'ok');
+  toast(done ? t('Đã lưu file sao lưu') : t('Đã tải file sao lưu về máy (thư mục Download)'), 'ok');
 });
 
 const restoreInput = $('#restore-file');
