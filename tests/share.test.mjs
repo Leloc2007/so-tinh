@@ -9,19 +9,19 @@ test('link: mã hoá rồi giải mã ra đúng ghi chú (có tiếng Việt, em
   const code = await encodeNote(note);
   assert.equal(code[0], 'z');
   assert.match(code, /^[A-Za-z0-9_-]+$/);
-  assert.deepEqual(await decodeNote(code), note);
+  assert.deepEqual(await decodeNote(code), { ...note, ro: false });
 });
 
 test('link: đọc được bản không nén', async () => {
   const raw = 'j' + Buffer.from(JSON.stringify({ v: 1, n: 'a', t: '1+1' })).toString('base64url');
-  assert.deepEqual(await decodeNote(raw), { name: 'a', text: '1+1' });
+  assert.deepEqual(await decodeNote(raw), { name: 'a', text: '1+1', ro: false });
 });
 
 test('link: gắn đúng địa chỉ và đọc lại từ #', async () => {
   const link = await shareLink(note, 'https://leloc2007.github.io/so-tinh/');
   const hash = link.slice(link.indexOf('#'));
   assert.ok(link.startsWith('https://leloc2007.github.io/so-tinh/#s='));
-  assert.deepEqual(await decodeNote(codeFromHash(hash)), note);
+  assert.deepEqual(await decodeNote(codeFromHash(hash)), { ...note, ro: false });
   assert.equal(codeFromHash('#abc'), null);
   assert.equal(codeFromHash(''), null);
 });
@@ -42,4 +42,11 @@ test('file chia sẻ: là bản sao lưu 1 ghi chú, đánh dấu share', () => 
 test('tên file bỏ dấu', () => {
   assert.equal(shareFileName('Phí tháng 12 / Đợt 1'), 'SoTinh-Phi-thang-12-Dot-1.txt');
   assert.equal(shareFileName(''), 'SoTinh-ghi-chu.txt');
+});
+
+test('quyền chỉ đọc đi theo link và file', async () => {
+  assert.equal((await decodeNote(await encodeNote({ ...note, ro: true }))).ro, true);
+  const b = parseBackup(shareFileContent({ ...note, ro: true }));
+  assert.equal(b.notes[0].ro, true);
+  assert.equal(parseBackup(shareFileContent(note)).notes[0].ro, undefined);
 });

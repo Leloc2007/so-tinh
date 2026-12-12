@@ -110,3 +110,17 @@ test('đồng bộ bỏ ghi chú trống, trừ ghi chú đang mở', () => {
   mergeSync(s, { notes: [note('old', '', 2)] });
   assert.deepEqual(s.notes.map((n) => n.id).sort(), ['a', 'cur']);
 });
+
+test('ghi chú chỉ đọc giữ nguyên khi sao lưu và đồng bộ', async () => {
+  const { makeBackup, mergeSync, mergeBackup } = await import('../backup.js');
+  const st = { currentId: 'x', notes: [{ id: 'x', text: '1', updated: 1 }, { id: 'r', text: '2', updated: 1, ro: true }], deleted: [] };
+  const bk = makeBackup(st);
+  assert.equal(bk.notes.find((n) => n.id === 'r').ro, true);
+  assert.equal('ro' in bk.notes.find((n) => n.id === 'x'), false);
+  const other = { currentId: 'y', notes: [{ id: 'y', text: '3', updated: 1 }], deleted: [] };
+  mergeSync(other, bk);
+  assert.equal(other.notes.find((n) => n.id === 'r').ro, true);
+  const third = { currentId: 'z', notes: [{ id: 'z', text: '4', updated: 1 }] };
+  mergeBackup(third, bk);
+  assert.equal(third.notes.find((n) => n.id === 'r').ro, true);
+});

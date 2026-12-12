@@ -416,3 +416,20 @@ dialog.share { max-width: 440px; }
 .share-opt b { display: block; font-size: 17px; font-weight: 600; }
 .share-opt small { display: block; color: var(--muted); font-size: 14px; line-height: 1.35; margin-top: 2px; }
 .share-ico { font-size: 26px; width: 34px; text-align: center; flex: none; }
+.share-perm { margin: 0 0 4px; }
+.share-perm label { flex: 1; justify-content: center; text-align: center; }
+.perm-hint { font-size: 14px; margin: 6px 2px 14px; min-height: 2.6em; }
+.ro-band {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 12px;
+  background: #fff4d6; color: #5d4300; font-size: 15px; border-bottom: 1px solid #f0d58a;
+}
+.ro-band[hidden] { display: none; }
+.ro-band button {
+  margin-left: auto; border: 0; border-radius: 8px; padding: 8px 12px; min-height: 40px;
+  background: #5d4300; color: #fff; font-weight: 600; font-size: 14px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ro-band { background: #3a2f12; color: #ffe3a3; border-color: #5a4a1f; } :root:not([data-theme="light"]) .ro-band button { background: #ffe3a3; color: #3a2f12; } }
+:root[data-theme="dark"] .ro-band { background: #3a2f12; color: #ffe3a3; border-color: #5a4a1f; }
+:root[data-theme="dark"] .ro-band button { background: #ffe3a3; color: #3a2f12; }
+body.ro #editor { caret-color: transparent; }
+body.ro .pad button:not([data-k="left"]):not([data-k="right"]) { opacity: .45; }

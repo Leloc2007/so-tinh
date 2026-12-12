@@ -2,6 +2,8 @@
 // - Link: ghi chú được nén và gắn vào cuối đường link (#s=...). Người nhận mở link
 //   là app hỏi "Thêm vào Sổ Tính?". Nội dung nằm trong link, không gửi lên đâu cả.
 // - File: file .txt cùng định dạng với file sao lưu, đánh dấu share = true.
+// - Quyền: ro = chỉ đọc (người nhận chỉ xem, muốn sửa phải tạo bản sao), không có ro = chỉnh sửa.
+//   Đây là khoá tiện dụng trong app, không phải bảo mật: ai rành kỹ thuật vẫn gỡ được.
 
 import { makeBackup } from './backup.js';
 
@@ -28,8 +30,10 @@ async function pipe(bytes, stream) {
 const canZip = () => typeof CompressionStream === 'function';
 
 /** Ghi chú → chuỗi gắn vào link. 'z' = đã nén, 'j' = không nén (máy cũ). */
-export async function encodeNote({ name = '', text = '' }) {
-  const json = new TextEncoder().encode(JSON.stringify({ v: 1, n: name || '', t: text }));
+export async function encodeNote({ name = '', text = '', ro = false }) {
+  const data = { v: 1, n: name || '', t: text };
+  if (ro) data.r = 1; // người nhận chỉ được xem
+  const json = new TextEncoder().encode(JSON.stringify(data));
   if (canZip()) {
     try { return 'z' + toB64url(await pipe(json, new CompressionStream('deflate-raw'))); } catch { /* dùng bản không nén */ }
   }
@@ -46,7 +50,7 @@ export async function decodeNote(code) {
   } else if (kind !== 'j') throw new Error('bad-link');
   const data = JSON.parse(new TextDecoder().decode(bytes));
   if (!data || typeof data.t !== 'string') throw new Error('bad-link');
-  return { name: typeof data.n === 'string' ? data.n.slice(0, 60) : '', text: data.t };
+  return { name: typeof data.n === 'string' ? data.n.slice(0, 60) : '', text: data.t, ro: data.r === 1 };
 }
 
 /** Tạo link chia sẻ trên trang app hiện tại */
@@ -61,7 +65,7 @@ export function codeFromHash(hash) {
 
 /** Nội dung file chia sẻ một ghi chú (đọc được bằng nút Khôi phục / Mở file) */
 export function shareFileContent(note, now = Date.now()) {
-  const b = makeBackup({ notes: [{ id: 'shared', text: note.text, name: note.name || '', updated: now }], deleted: [] }, now);
+  const b = makeBackup({ notes: [{ id: 'shared', text: note.text, name: note.name || '', updated: now, ro: !!note.ro }], deleted: [] }, now);
   b.share = true;
   return JSON.stringify(b, null, 1);
 }

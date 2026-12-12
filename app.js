@@ -223,6 +223,7 @@ function render() {
   $('#grand-value').textContent = formatNumber(grand, fmt());
   $('#dec-label').textContent = FORMATS[fmt()].decimal;
   $('#note-title').textContent = noteTitle(current());
+  applyReadonly();
   highlightRow();
 }
 
@@ -396,6 +397,7 @@ $('#grand').addEventListener('click', () => copy($('#grand-value').textContent))
 
 // ---------- Bàn phím số của app ----------
 function insert(str) {
+  if (isRO()) { roToast(); return; }
   if (document.activeElement !== editor) focusEditor();
   if (!document.execCommand('insertText', false, str)) {
     editor.setRangeText(str, editor.selectionStart, editor.selectionEnd, 'end');
@@ -424,6 +426,7 @@ function moveCaret(pos) {
 }
 
 function press(k) {
+  if (isRO() && !['left', 'right', 'home', 'end'].includes(k)) { roToast(); return; }
   focusEditor();
   const dec = FORMATS[fmt()].decimal;
   switch (k) {
@@ -540,7 +543,7 @@ function openDrawer() {
     const li = document.createElement('li');
     const b = document.createElement('button');
     if (n.id === state.currentId) b.className = 'current';
-    const tt = document.createElement('span'); tt.className = 't'; tt.textContent = noteTitle(n);
+    const tt = document.createElement('span'); tt.className = 't'; tt.textContent = (n.ro ? '🔒 ' : '') + noteTitle(n);
     const v = document.createElement('span'); v.className = 'v';
     v.textContent = formatNumber(evaluate(n.text, fmt()).grand, fmt());
     const d = document.createElement('span'); d.className = 'd';
@@ -893,14 +896,54 @@ function noteAsText() {
   return [noteTitle(current()), '', ...lines, '', t('Tổng:') + ' ' + $('#grand-value').textContent].join('\n');
 }
 
+// ---------- Ghi chú chỉ đọc (nhận từ người khác) ----------
+const isRO = () => !!current()?.ro;
+function roToast() { toast(t('Ghi chú chỉ đọc. Bấm "Tạo bản sao để sửa" để sửa được.'), 'warn'); }
+function applyReadonly() {
+  const ro = isRO();
+  editor.readOnly = ro;
+  document.body.classList.toggle('ro', ro);
+  $('#ro-band').hidden = !ro;
+}
+$('#btn-ro-copy').addEventListener('click', () => {
+  const src = current();
+  const n = newNote(src.text);
+  n.name = t('{name} (bản sao)', { name: noteTitle(src) }).slice(0, 60);
+  state.notes.push(n);
+  openNote(n.id);
+  writeNow();
+  toast(t('Đã tạo bản sao, giờ sửa được rồi'), 'ok');
+});
+
 // ---------- Chia sẻ ghi chú giữa người dùng ----------
 const shareDlg = $('#share');
 function openShare() {
   current().text = editor.value;
   if (isEmptyNote(current())) { toast(t('Ghi chú đang trống, chưa có gì để chia sẻ'), 'warn'); return; }
   $('#share-name').textContent = noteTitle(current());
+  const ro = isRO();
+  const perm = ro ? 'ro' : state.settings.sharePerm === 'edit' ? 'edit' : 'ro';
+  for (const r of shareDlg.querySelectorAll('input[name=perm]')) {
+    r.checked = r.value === perm;
+    r.disabled = ro && r.value === 'edit';
+  }
+  showPermHint();
   shareDlg.showModal();
 }
+const sharePerm = () => shareDlg.querySelector('input[name=perm]:checked')?.value || 'ro';
+function showPermHint() {
+  $('#perm-hint').textContent = isRO()
+    ? t('Ghi chú này chỉ đọc nên chỉ gửi đi được dạng chỉ đọc.')
+    : sharePerm() === 'ro'
+      ? t('Người nhận chỉ xem được. Muốn sửa thì họ phải tạo bản sao riêng.')
+      : t('Người nhận sửa được bản của họ. Bản gốc không bị ảnh hưởng.');
+}
+shareDlg.addEventListener('change', (e) => {
+  if (e.target.name !== 'perm') return;
+  state.settings.sharePerm = e.target.value;
+  save();
+  showPermHint();
+});
 async function sendShare(data, fallbackCopy) {
   if (navigator.share && (!data.files || navigator.canShare?.(data))) {
     try { await navigator.share(data); return true; } catch (e) { if (e.name === 'AbortError') return true; }
@@ -908,9 +951,9 @@ async function sendShare(data, fallbackCopy) {
   if (fallbackCopy) { await copy(fallbackCopy); return true; }
   return false;
 }
-async function shareAsFile(n) {
+async function shareAsFile(n, ro) {
   const name = shareFileName(noteTitle(n));
-  const file = new File([shareFileContent(n)], name, { type: 'text/plain' });
+  const file = new File([shareFileContent({ name: noteTitle(n), text: n.text, ro })], name, { type: 'text/plain' });
   if (await sendShare({ files: [file], title: noteTitle(n) })) return;
   const url = URL.createObjectURL(file);
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
@@ -925,11 +968,12 @@ shareDlg.addEventListener('click', async (e) => {
   const n = current();
   shareDlg.close();
   if (how === 'text') { await sendShare({ text: noteAsText() }, noteAsText()); return; }
-  if (how === 'file') { await shareAsFile(n); return; }
-  const link = await shareLink({ name: noteTitle(n), text: n.text }, location.origin + location.pathname);
+  const ro = isRO() || sharePerm() === 'ro';
+  if (how === 'file') { await shareAsFile(n, ro); return; }
+  const link = await shareLink({ name: noteTitle(n), text: n.text, ro }, location.origin + location.pathname);
   if (link.length > MAX_LINK) {
     toast(t('Ghi chú dài quá để gửi bằng link, chuyển sang gửi file'), 'warn');
-    await shareAsFile(n);
+    await shareAsFile(n, ro);
     return;
   }
   const msg = t('Gửi bạn ghi chú "{name}" trong Sổ Tính. Bấm link để thêm vào máy:', { name: noteTitle(n) });
@@ -938,21 +982,23 @@ shareDlg.addEventListener('click', async (e) => {
 
 /** Hỏi rồi thêm ghi chú người khác gửi thành một ghi chú mới */
 let receiving = false;
-async function receiveNote({ name = '', text = '' }) {
+async function receiveNote({ name = '', text = '', ro = false }) {
   if (receiving) return;
   receiving = true;
   try {
     current().text = editor.value;
     const title = (name || '').trim() || text.split('\n').find((l) => l.trim())?.trim() || t('Ghi chú trống');
-    const same = state.notes.find((x) => x.text === text && (x.name || '') === (name || ''));
+    const same = state.notes.find((x) => x.text === text && (x.name || '') === (name || '') && !!x.ro === !!ro);
     if (same) { openNote(same.id); toast(t('Ghi chú này đã có trong máy'), 'ok'); return; }
     const lines = text.split('\n');
     const preview = lines.slice(0, 5).join('\n') + (lines.length > 5 ? '\n…' : '');
-    let msg = t('"{name}" · {count} dòng', { name: title, count: lines.length }) + '\n\n' + preview;
+    let msg = t('"{name}" · {count} dòng', { name: title, count: lines.length }) + '\n'
+      + (ro ? t('🔒 Chỉ đọc: chỉ xem, muốn sửa thì tạo bản sao') : t('✏️ Được chỉnh sửa bản của mình')) + '\n\n' + preview;
     if (isInApp) msg += '\n\n' + t('Anh/chị đang mở trong Zalo/Facebook: ghi chú chỉ lưu trong trình duyệt của Zalo/Facebook. Nên bấm ⋯ → Mở bằng trình duyệt rồi mở lại link.');
     if (!await ask({ icon: '📥', title: t('Nhận ghi chú được chia sẻ'), msg, ok: t('Thêm vào Sổ Tính') })) return;
     const n = newNote(text);
     if (name.trim()) n.name = name.trim();
+    if (ro) n.ro = true;
     state.notes.push(n);
     openNote(n.id);
     writeNow();
@@ -993,6 +1039,7 @@ async function deleteNote() {
   save(true);
 }
 async function clearLines() {
+  if (isRO()) { roToast(); return; }
   if (!editor.value || !await ask({ icon: '🧹', danger: true, title: t('Xoá hết các dòng?'), ok: t('Xoá hết'),
     msg: t('Xoá hết các dòng của ghi chú này?') })) return;
   editor.focus();
@@ -1023,6 +1070,7 @@ menu.addEventListener('click', (e) => {
 const rename = $('#rename');
 const renameInput = $('#rename-input');
 function openRename() {
+  if (isRO()) { roToast(); return; }
   renameInput.value = current().name || '';
   rename.showModal();
   renameInput.focus();

@@ -14,7 +14,7 @@ export function makeBackup(state, now = Date.now()) {
     app: APP,
     version: FORMAT_VERSION,
     exportedAt: now,
-    notes: state.notes.filter((n) => !isEmptyNote(n)).map(({ id, text, name, updated }) => ({ id, text, name, updated })),
+    notes: state.notes.filter((n) => !isEmptyNote(n)).map(({ id, text, name, updated, ro }) => (ro ? { id, text, name, updated, ro: true } : { id, text, name, updated })),
     deleted: (state.deleted || []).map(({ id, at }) => ({ id, at })),
   };
 }
@@ -57,6 +57,7 @@ export function mergeSync(state, remote) {
     if (isEmptyNote(n) && n.id !== state.currentId) continue; // ghi chú trống thì bỏ (trừ ghi chú đang mở)
     const out = { id: n.id, text: n.text, updated: n.updated || 0 };
     if (n.name) out.name = n.name;
+    if (n.ro) out.ro = true; // ghi chú chỉ đọc (nhận từ người khác)
     // giữ vị trí cuộn / con trỏ của máy này
     const local = state.notes.find((x) => x.id === n.id);
     if (local && 'scroll' in local) out.scroll = local.scroll;
@@ -108,6 +109,7 @@ export function mergeBackup(state, backup) {
     if (!local) {
       const n = { id: b.id, text: b.text, updated: b.updated || Date.now() };
       if (b.name) n.name = b.name;
+      if (b.ro) n.ro = true;
       state.notes.push(n);
       byId.set(n.id, n);
       added++;
