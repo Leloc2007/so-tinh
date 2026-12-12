@@ -74,6 +74,11 @@
       <button class="ib-close" id="btn-install-dismiss" aria-label="Ẩn gợi ý cài đặt">×</button>
     </div>
 
+    <div id="live-band" class="live-band" hidden>
+      <span id="live-text"></span>
+      <button type="button" id="btn-live" hidden></button>
+    </div>
+
     <div id="ro-band" class="ro-band" hidden>
       <span>🔒 <b>Chỉ đọc</b></span>
       <button type="button" id="btn-ro-copy">Tạo bản sao để sửa</button>
@@ -453,6 +458,10 @@
         <label><input type="radio" name="perm" value="edit"> ✏️ Chỉnh sửa</label>
       </fieldset>
       <p class="muted perm-hint" id="perm-hint"></p>
+      <button type="button" class="share-opt" data-how="live" id="share-live" hidden>
+        <span class="share-ico">👥</span>
+        <span><b>Sửa chung</b><small>Như Google Sheet: ai sửa thì bên kia cũng thấy. Người nhận cần tài khoản Google</small></span>
+      </button>
       <button type="button" class="share-opt" data-how="link">
         <span class="share-ico">🔗</span>
         <span><b>Gửi link</b><small>Người nhận bấm vào link là ghi chú được thêm vào Sổ Tính của họ</small></span>
@@ -467,6 +476,19 @@
       </button>
       <div class="dialog-actions">
         <button class="text-btn" value="cancel">Đóng</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="invite">
+    <form method="dialog" id="invite-form">
+      <h2>Sửa chung</h2>
+      <p class="muted" id="invite-hint"></p>
+      <input id="invite-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="ten@gmail.com">
+      <p class="muted small" id="invite-note">Người nhận mở link, đăng nhập Google bằng đúng Gmail này là thấy ghi chú. Ghi chú được lưu thành một file trong Google Drive của bạn.</p>
+      <div class="dialog-actions">
+        <button type="button" class="text-btn" id="invite-cancel">Huỷ</button>
+        <button class="primary" value="ok" id="invite-ok">Mời</button>
       </div>
     </form>
   </dialog>

@@ -55,3 +55,24 @@ Tính năng tự đồng bộ cần một **OAuth Client ID** của Google. Khi 
 5. Copy **Client ID** (dạng `xxxx.apps.googleusercontent.com`) dán vào `config.js`.
 
 Quyền `drive.file` chỉ cho app đọc/ghi file do chính app tạo (`SoTinh-dongbo.json`), không thấy file khác trong Drive.
+
+## Ghi chú sửa chung (kiểu Google Sheet)
+
+Menu ⋮ → **Chia sẻ ghi chú** → **Sửa chung**: nhập Gmail người nhận, chọn Chỉ đọc hoặc Chỉnh sửa.
+App tạo 1 file `SoTinh-chung-<tên>.json` trong Drive của chủ ghi chú và chia sẻ file đó cho Gmail người nhận.
+Người nhận mở link `#c=...`, đăng nhập Google đúng Gmail được mời, bấm **Select** trong khung Google Drive một lần.
+Từ đó mỗi máy kiểm tra file 4 giây một lần; hai người cùng sửa thì gộp theo từng dòng (`merge3.js`),
+sửa trùng một dòng thì giữ cả hai dòng để không mất chữ của ai.
+
+Cần thêm trong cùng project Google Cloud (vì quyền `drive.file` chỉ mở được file người khác chia sẻ khi
+người nhận tự chọn file trong khung Google Picker):
+
+1. **APIs & Services → Library** → bật **Google Picker API**.
+2. **Credentials → Create credentials → API key**. Bấm vào key vừa tạo:
+   - Application restrictions: **Websites**, thêm `https://leloc2007.github.io/*` và `https://docs.google.com/*`.
+   - API restrictions: **Restrict key** → chọn **Google Picker API**.
+3. Dán key vào `GOOGLE_API_KEY` trong `config.js` (sửa ngay trên GitHub rồi Commit là web tự cập nhật).
+4. **Google Auth Platform → Audience**: nếu app đang ở chế độ **Testing**, người nhận phải có trong **Test users**;
+   bấm **Publish app** để ai có Gmail cũng đăng nhập được (quyền `drive.file` không cần Google duyệt).
+
+Mã đăng nhập Google có hạn 1 giờ: hết hạn thì dải "👥 Ghi chú chung đang tạm dừng" hiện nút **Kết nối**.

@@ -4,6 +4,7 @@ import { loadState, saveState, requestPersist, storageWorks } from './storage.js
 import { makeBackup, backupFileName, parseBackup, mergeBackup, isEmptyNote } from './backup.js';
 import { shareLink, decodeNote, codeFromHash, shareFileContent, shareFileName, MAX_LINK } from './share.js';
 import * as drive from './drive.js';
+import * as live from './live.js';
 
 // "__BUILD__" được GitHub Actions thay bằng mã commit khi đưa lên web.
 const BUILD = '__BUILD__';
@@ -285,6 +286,7 @@ function openNote(id, restore = false) {
     editor.dataset.touched = '1';
   }
   save();
+  onLiveOpen();
 }
 
 // Nhớ vị trí cuộn và con trỏ của ghi chú đang mở
@@ -543,7 +545,7 @@ function openDrawer() {
     const li = document.createElement('li');
     const b = document.createElement('button');
     if (n.id === state.currentId) b.className = 'current';
-    const tt = document.createElement('span'); tt.className = 't'; tt.textContent = (n.ro ? '🔒 ' : '') + noteTitle(n);
+    const tt = document.createElement('span'); tt.className = 't'; tt.textContent = (n.live ? '👥 ' : n.ro ? '🔒 ' : '') + noteTitle(n);
     const v = document.createElement('span'); v.className = 'v';
     v.textContent = formatNumber(evaluate(n.text, fmt()).grand, fmt());
     const d = document.createElement('span'); d.className = 'd';
@@ -648,17 +650,22 @@ async function doSync({ quiet = true } = {}) {
 // Sửa ghi chú xong 4 giây thì tự đồng bộ
 const scheduleSync = () => { if (driveOn() && drive.hasToken()) { clearTimeout(syncTimer); syncTimer = setTimeout(doSync, 4000); } };
 
+// Báo lỗi đăng nhập Google (dùng chung cho đồng bộ và ghi chú sửa chung)
+function signInError(e) {
+  const m = e.message;
+  if (m !== 'cancelled') toast(
+    m === 'offline' ? t('Không đồng bộ được (mất mạng?). Ghi chú vẫn được lưu trên máy.')
+      : m === 'popup_failed_to_open' ? t('Trình duyệt chặn cửa sổ đăng nhập Google. Chạm lại lần nữa.')
+        : t('Chưa cấp quyền Google Drive') + (m === 'denied' || m === 'access_denied' ? '' : ` (${m})`),
+    'warn');
+}
+
 // Chạm nút: lấy mã đăng nhập (cần thao tác của người dùng) rồi đồng bộ
 async function signInAndSync(firstTime) {
   try {
     await drive.signIn(firstTime);
   } catch (e) {
-    const m = e.message;
-    if (m !== 'cancelled') toast(
-      m === 'offline' ? t('Không đồng bộ được (mất mạng?). Ghi chú vẫn được lưu trên máy.')
-        : m === 'popup_failed_to_open' ? t('Trình duyệt chặn cửa sổ đăng nhập Google. Chạm lại lần nữa.')
-          : t('Chưa cấp quyền Google Drive') + (m === 'denied' || m === 'access_denied' ? '' : ` (${m})`),
-      'warn');
+    signInError(e);
     showDriveStatus();
     return false;
   }
@@ -689,6 +696,7 @@ $('#btn-drive-off').addEventListener('click', async () => {
   showDriveStatus();
 });
 editor.addEventListener('input', scheduleSync);
+editor.addEventListener('input', () => queueLive(1200));
 document.addEventListener('visibilitychange', () => {
   if (!driveOn()) return;
   if (document.visibilityState === 'visible') doSync({ quiet: false }); // lấy thay đổi từ máy khác
@@ -928,6 +936,9 @@ function openShare() {
     r.disabled = ro && r.value === 'edit';
   }
   showPermHint();
+  // Sửa chung: chỉ chủ ghi chú mời thêm được; ghi chú nhận dạng bản khoá thì không
+  const L = live.liveOf(current());
+  $('#share-live').hidden = !drive.driveConfigured() || (L ? L.role !== 'owner' : ro);
   shareDlg.showModal();
 }
 const sharePerm = () => shareDlg.querySelector('input[name=perm]:checked')?.value || 'ro';
@@ -968,6 +979,7 @@ shareDlg.addEventListener('click', async (e) => {
   const n = current();
   shareDlg.close();
   if (how === 'text') { await sendShare({ text: noteAsText() }, noteAsText()); return; }
+  if (how === 'live') { openInvite(sharePerm() === 'edit' ? 'writer' : 'reader'); return; }
   const ro = isRO() || sharePerm() === 'ro';
   if (how === 'file') { await shareAsFile(n, ro); return; }
   const link = await shareLink({ name: noteTitle(n), text: n.text, ro }, location.origin + location.pathname);
@@ -1018,6 +1030,225 @@ async function checkShareLink() {
   }
 }
 window.addEventListener('hashchange', checkShareLink);
+
+// ---------- Ghi chú sửa chung qua Google Drive (xem live.js) ----------
+const liveBand = $('#live-band');
+let liveBusy = false, liveAgain = false, liveErr = '', liveTimer;
+const clock = (ms) => new Date(ms).toLocaleTimeString(getLang() === 'en' ? 'en-GB' : 'vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+function showLiveBand() {
+  const L = live.liveOf(current());
+  liveBand.hidden = !L;
+  if (!L) return;
+  const btn = $('#btn-live'), txt = $('#live-text');
+  liveBand.classList.remove('warn');
+  btn.hidden = true;
+  const act = (label, a) => { btn.textContent = label; btn.dataset.act = a; btn.hidden = false; };
+  if (!drive.hasToken()) {
+    txt.textContent = t('👥 Ghi chú chung đang tạm dừng');
+    act(t('Kết nối'), 'connect');
+  } else if (liveErr === 'no-access' || liveErr === 'gone') {
+    liveBand.classList.add('warn');
+    txt.textContent = t('👥 Không mở được ghi chú chung (đã bị xoá hoặc ngừng chia sẻ)');
+    if (liveErr === 'no-access' && L.role !== 'owner') act(t('Mở lại'), 'pick');
+  } else if (liveErr) {
+    liveBand.classList.add('warn');
+    txt.textContent = t('👥 Chưa cập nhật được (mất mạng?), đang thử lại');
+  } else {
+    const who = L.role === 'owner' ? t('bạn là chủ') : L.role === 'reader' ? t('chỉ xem') : t('được sửa');
+    txt.textContent = t('👥 Ghi chú chung · {who}', { who }) + (L.at ? ' · ' + clock(L.at) : '');
+    if (L.role === 'owner') act(t('Mời thêm'), 'invite');
+  }
+}
+
+// Đưa chữ mới từ Drive lên màn hình, giữ con trỏ ở đúng chỗ đang gõ
+function showRemoteText(n) {
+  const old = editor.value, nv = n.text;
+  if (old !== nv) {
+    const focused = document.activeElement === editor;
+    const s = editor.selectionStart, e = editor.selectionEnd;
+    let p = 0;
+    while (p < old.length && p < nv.length && old[p] === nv[p]) p++;
+    const d = nv.length - old.length;
+    const move = (x) => (x <= p ? x : Math.max(p, Math.min(nv.length, x + d)));
+    editor.value = nv;
+    if (focused) editor.setSelectionRange(move(s), move(e));
+  }
+  render();
+}
+
+function queueLive(ms = 0) {
+  if (!live.liveOf(current())) return;
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(liveSync, ms);
+}
+
+async function liveSync() {
+  const n = current();
+  if (!live.liveOf(n)) return;
+  if (!drive.hasToken()) { showLiveBand(); return; }
+  if (liveBusy) { liveAgain = true; return; }
+  liveBusy = true;
+  try {
+    n.text = editor.value;
+    const { changed } = await live.syncNote(n);
+    liveErr = '';
+    if (n === current()) { if (changed) showRemoteText(n); else render(); }
+    save();
+  } catch (e) {
+    liveErr = e.message === 'auth' ? '' : e.message;
+  } finally {
+    liveBusy = false;
+    showLiveBand();
+    if (liveAgain) { liveAgain = false; queueLive(300); }
+  }
+}
+
+function onLiveOpen() {
+  liveErr = '';
+  showLiveBand();
+  if (live.liveOf(current())) { drive.preload(); queueLive(0); }
+}
+
+// Mở ghi chú đang mở thì cứ 4 giây xem bên kia có sửa gì không
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || !live.liveOf(current())) return;
+  if (!drive.hasToken()) { showLiveBand(); return; }
+  if (!liveBusy) liveSync();
+}, 4000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') queueLive(0);
+});
+
+$('#btn-live').addEventListener('click', () => {
+  const a = $('#btn-live').dataset.act;
+  const n = current();
+  if (a === 'connect') {
+    // Mở cửa sổ Google ngay lúc chạm (Safari chặn nếu chờ)
+    drive.signIn(false).then(() => { liveErr = ''; liveSync(); }, (e) => { signInError(e); showLiveBand(); });
+  } else if (a === 'invite') {
+    openInvite(state.settings.sharePerm === 'edit' ? 'writer' : 'reader');
+  } else if (a === 'pick') {
+    pickLive(n.live.fileId).then(async (ok) => { if (ok) { liveErr = ''; await liveSync(); } });
+  }
+});
+
+// Người nhận chọn file trong khung Google Drive một lần để app được mở file đó
+async function pickLive(fileId) {
+  try {
+    if (!await live.pick(fileId, t('Chọn ghi chú rồi bấm Select'))) {
+      toast(t('Chưa chọn ghi chú nên chưa mở được'), 'warn');
+      return false;
+    }
+    await live.head(fileId);
+    return true;
+  } catch (e) {
+    toast(e.message === 'no-access'
+      ? t('Gmail {email} chưa được mời vào ghi chú này', { email: drive.account() || '?' })
+      : t('Không mở được khung chọn file của Google Drive (mất mạng?)'), 'warn');
+    return false;
+  }
+}
+
+// ----- Mời người khác (chủ ghi chú) -----
+const inviteDlg = $('#invite');
+let inviteRole = 'reader';
+function openInvite(role) {
+  inviteRole = role === 'writer' ? 'writer' : 'reader';
+  $('#invite-hint').textContent = inviteRole === 'writer'
+    ? t('Nhập Gmail của người được cùng sửa "{name}".', { name: noteTitle(current()) })
+    : t('Nhập Gmail của người được xem "{name}". Bạn sửa thì bên họ tự cập nhật.', { name: noteTitle(current()) });
+  $('#invite-email').value = '';
+  drive.preload();
+  inviteDlg.showModal();
+  $('#invite-email').focus();
+}
+$('#invite-cancel').addEventListener('click', () => inviteDlg.close());
+$('#invite-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const email = $('#invite-email').value.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast(t('Gmail chưa đúng, nhập lại giúp nhé'), 'warn'); return; }
+  inviteDlg.close();
+  // Mở cửa sổ đăng nhập Google ngay lúc chạm "Mời" (Safari chặn nếu chờ)
+  const ready = drive.hasToken() ? Promise.resolve() : drive.signIn(!drive.account());
+  startInvite(ready, email, inviteRole);
+});
+
+async function startInvite(ready, email, role) {
+  const n = current();
+  try { await ready; } catch (e) { signInError(e); return; }
+  toast(t('Đang chia sẻ qua Google Drive...'), 'cloud');
+  try {
+    n.text = editor.value;
+    if (!live.liveOf(n)) {
+      await live.createLive(n, noteTitle(n));
+      n.updated = Date.now();
+      writeNow();
+    }
+    await live.invite(n.live.fileId, email, role);
+  } catch (e) {
+    toast(e.message === 'http-400'
+      ? t('Không chia sẻ được cho {email}. Địa chỉ này có tài khoản Google chưa?', { email })
+      : t('Không chia sẻ được (mất mạng?). Thử lại sau nhé'), 'warn');
+    showLiveBand();
+    return;
+  }
+  liveErr = '';
+  showLiveBand();
+  render();
+  const link = live.liveLink(n.live.fileId, location.origin + location.pathname);
+  const msg = role === 'writer'
+    ? t('Mời bạn cùng sửa ghi chú "{name}" trong Sổ Tính. Mở link rồi đăng nhập Google bằng {email}:', { name: noteTitle(n), email })
+    : t('Mời bạn xem ghi chú "{name}" trong Sổ Tính, tự cập nhật khi mình sửa. Mở link rồi đăng nhập Google bằng {email}:', { name: noteTitle(n), email });
+  // Bảng chia sẻ của điện thoại cần một lần chạm, nên hỏi thêm một bước
+  await ask({
+    icon: '👥', title: t('Đã mời {email}', { email }), ok: t('Gửi link'), cancel: t('Để sau'),
+    msg: t('Gửi link cho họ qua Zalo, Messenger... Họ mở link, đăng nhập Google bằng {email} là thấy ghi chú này.', { email }),
+    onOk: () => { sendShare({ title: noteTitle(n), text: msg, url: link }, msg + ' ' + link); },
+  });
+}
+
+// ----- Người nhận mở link #c=... -----
+let openingLive = false;
+async function checkLiveLink() {
+  const fileId = live.fileIdFromHash(location.hash);
+  if (!fileId || openingLive) return;
+  history.replaceState(null, '', location.pathname + location.search); // xoá mã khỏi địa chỉ
+  const have = state.notes.find((x) => x.live?.fileId === fileId);
+  if (have) { openNote(have.id); toast(t('Ghi chú chung này đã có trong máy'), 'ok'); return; }
+  if (!drive.driveConfigured()) return;
+  openingLive = true;
+  try {
+    drive.preload();
+    live.preloadPicker();
+    let msg = t('Bạn được mời xem hoặc cùng sửa một ghi chú Sổ Tính lưu trên Google Drive. Đăng nhập Google bằng đúng Gmail được mời để mở.');
+    if (isInApp) msg += '\n\n' + t('Anh/chị đang mở trong Zalo/Facebook: nên bấm ⋯ → Mở bằng trình duyệt rồi mở lại link.');
+    let job = null;
+    await ask({
+      icon: '👥', title: t('Mở ghi chú chung'), ok: t('Đăng nhập Google'), msg,
+      onOk: () => { job = drive.hasToken() ? Promise.resolve() : drive.signIn(!drive.account()); },
+    });
+    if (!job) return;
+    try { await job; } catch (e) { signInError(e); return; }
+    let ok = true;
+    try { await live.head(fileId); } catch (e) {
+      if (e.message !== 'no-access') { toast(t('Không mở được ghi chú chung (mất mạng?)'), 'warn'); return; }
+      ok = await pickLive(fileId);
+    }
+    if (!ok) return;
+    current().text = editor.value;
+    const n = newNote('');
+    n.live = { fileId, role: 'writer' };
+    try { await live.syncNote(n); } catch { toast(t('Không mở được ghi chú chung (mất mạng?)'), 'warn'); return; }
+    state.notes.push(n);
+    openNote(n.id);
+    writeNow();
+    toast(t('Đã mở ghi chú chung "{name}"', { name: noteTitle(n) }), 'ok');
+  } finally {
+    openingLive = false;
+  }
+}
+window.addEventListener('hashchange', checkLiveLink);
 
 function exportNote() {
   const lines = editor.value.split('\n').map((ln, i) => {
@@ -1191,9 +1422,11 @@ requestPersist();
 showDriveStatus(); // bật đồng bộ Drive thì hiện dải "Chạm để đồng bộ"
 if (driveOn()) { drive.preload(); doSync(); } // còn đăng nhập thì đồng bộ ngay khi mở app
 const hasShare = !!codeFromHash(location.hash);
+const hasLive = !!live.fileIdFromHash(location.hash);
 if (firstRun) {
   state.settings.seenHelp = true;
   writeNow();
-  if (!hasShare) requestAnimationFrame(openHelp); // người mới mở link chia sẻ: hỏi nhận ghi chú trước
+  if (!hasShare && !hasLive) requestAnimationFrame(openHelp); // người mới mở link chia sẻ: hỏi nhận ghi chú trước
 }
 if (hasShare) requestAnimationFrame(checkShareLink);
+if (hasLive) requestAnimationFrame(checkLiveLink);

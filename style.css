@@ -280,12 +280,12 @@ dialog.help { width: min(560px, 94vw); max-height: 86dvh; }
 #toast[hidden] { display: none; }
 #toast button { border: 0; background: none; color: #93c5fd; font-weight: 700; padding: 0; }
 
-#rename input {
+#rename input, #invite input {
   width: 100%; font-size: 18px; padding: 12px; border: 1.5px solid var(--line); border-radius: 10px;
   background: var(--bg); color: var(--text); margin-bottom: 4px;
 }
-#rename input:focus { border-color: var(--accent); outline: none; }
-#rename .dialog-actions { gap: 8px; }
+#rename input:focus, #invite input:focus { border-color: var(--accent); outline: none; }
+#rename .dialog-actions, #invite .dialog-actions { gap: 8px; }
 
 /* Ngôn ngữ */
 html[lang="en"] [data-lang="vi"], html:not([lang="en"]) [data-lang="en"] { display: none; }
@@ -419,6 +419,19 @@ dialog.share { max-width: 440px; }
 .share-perm { margin: 0 0 4px; }
 .share-perm label { flex: 1; justify-content: center; text-align: center; }
 .perm-hint { font-size: 14px; margin: 6px 2px 14px; min-height: 2.6em; }
+/* Dải "Ghi chú chung" (sửa chung qua Google Drive) */
+.live-band {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 12px; min-height: 34px;
+  background: var(--accent-soft); font-size: 14px; border-bottom: 1px solid var(--line);
+}
+.live-band[hidden] { display: none; }
+.live-band span { flex: 1; }
+.live-band.warn span { color: var(--danger); }
+.live-band button {
+  border: 0; border-radius: 8px; padding: 8px 12px; min-height: 36px;
+  background: var(--accent); color: #fff; font-weight: 600; font-size: 14px;
+}
+.live-band button[hidden] { display: none; }
 .ro-band {
   display: flex; align-items: center; gap: 8px; padding: 5px 8px 5px 12px;
   background: #fff4d6; color: #5d4300; font-size: 15px; border-bottom: 1px solid #f0d58a;

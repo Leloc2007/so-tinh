@@ -15,6 +15,8 @@ const ASSETS = [
   './backup.js',
   './config.js',
   './drive.js',
+  './live.js',
+  './merge3.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

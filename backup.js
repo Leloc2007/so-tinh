@@ -14,7 +14,12 @@ export function makeBackup(state, now = Date.now()) {
     app: APP,
     version: FORMAT_VERSION,
     exportedAt: now,
-    notes: state.notes.filter((n) => !isEmptyNote(n)).map(({ id, text, name, updated, ro }) => (ro ? { id, text, name, updated, ro: true } : { id, text, name, updated })),
+    notes: state.notes.filter((n) => !isEmptyNote(n)).map(({ id, text, name, updated, ro, live }) => {
+      const o = { id, text, name, updated };
+      if (ro) o.ro = true;
+      if (live?.fileId) o.live = { fileId: live.fileId, role: live.role }; // ghi chú sửa chung (live.js)
+      return o;
+    }),
     deleted: (state.deleted || []).map(({ id, at }) => ({ id, at })),
   };
 }
@@ -60,6 +65,15 @@ export function mergeSync(state, remote) {
     if (n.ro) out.ro = true; // ghi chú chỉ đọc (nhận từ người khác)
     // giữ vị trí cuộn / con trỏ của máy này
     const local = state.notes.find((x) => x.id === n.id);
+    // Ghi chú sửa chung: giữ mã file; bản chung lần trước (base) chỉ giữ khi chữ trên máy này không đổi,
+    // để bản cũ từ máy khác của mình không bị coi là "vừa sửa" rồi ghi đè lên người khác
+    const lv = n.live?.fileId ? n.live : local?.live?.fileId ? local.live : null;
+    if (lv) {
+      out.live = { fileId: lv.fileId, role: lv.role };
+      if (local?.live?.fileId === lv.fileId && local.text === out.text) {
+        for (const k of ['base', 'baseName', 'ver', 'at']) if (k in local.live) out.live[k] = local.live[k];
+      }
+    }
     if (local && 'scroll' in local) out.scroll = local.scroll;
     if (local && 'caret' in local) out.caret = local.caret;
     merged.push(out);
@@ -110,6 +124,7 @@ export function mergeBackup(state, backup) {
       const n = { id: b.id, text: b.text, updated: b.updated || Date.now() };
       if (b.name) n.name = b.name;
       if (b.ro) n.ro = true;
+      if (b.live?.fileId) n.live = { fileId: b.live.fileId, role: b.live.role };
       state.notes.push(n);
       byId.set(n.id, n);
       added++;
@@ -117,6 +132,7 @@ export function mergeBackup(state, backup) {
       local.text = b.text;
       if (b.name) local.name = b.name; else delete local.name;
       local.updated = b.updated;
+      if (local.live) { delete local.live.base; delete local.live.ver; } // để lần đồng bộ chung sau lấy bản trên Drive
       updated++;
     } else {
       same++;

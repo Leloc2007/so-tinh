@@ -27,6 +27,7 @@ const forget = () => { token = null; tokenExp = 0; try { localStorage.removeItem
 let gisPromise = null;
 
 export const driveConfigured = () => !!GOOGLE_CLIENT_ID;
+export const getToken = () => token;
 export const hasToken = () => !!token && Date.now() < tokenExp - 60_000;
 
 /** Email tài khoản Google đang đồng bộ (rỗng nếu chưa biết) */
@@ -97,7 +98,8 @@ export function signOut() {
   fileId = null;
 }
 
-async function api(url, opts = {}) {
+/** Gọi Google API bằng mã đăng nhập hiện tại (dùng chung cho live.js) */
+export async function api(url, opts = {}) {
   const res = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
   if (res.status === 401) { forget(); throw new Error('auth'); }
   if (!res.ok) throw new Error('http-' + res.status);
