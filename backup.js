@@ -91,7 +91,7 @@ export function parseBackup(text) {
   }
   if (!data || data.app !== APP || !Array.isArray(data.notes)) throw new Error('not-backup');
   const notes = data.notes.filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string');
-  return { exportedAt: data.exportedAt || 0, notes };
+  return { exportedAt: data.exportedAt || 0, notes, share: data.share === true };
 }
 
 /**

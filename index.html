@@ -44,6 +44,7 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6" class="dot"/><circle cx="12" cy="12" r="1.6" class="dot"/><circle cx="12" cy="19" r="1.6" class="dot"/></svg>
       </button>
       <div id="more-menu" class="menu" role="menu" hidden>
+        <button role="menuitem" data-act="share">Chia sẻ ghi chú</button>
         <button role="menuitem" data-act="rename">Đổi tên ghi chú</button>
         <button role="menuitem" data-act="export">Chép cả ghi chú</button>
         <button role="menuitem" data-act="clear">Xoá hết các dòng</button>
@@ -331,6 +332,8 @@
           giữ <b>⌫</b> để xoá cả dòng, giữ mũi tên để về đầu / cuối dòng.</li>
         <li><b>☰</b> xem danh sách ghi chú, <b>+</b> tạo ghi chú mới. Chạm vào <b>tên ghi chú</b> để đổi tên.</li>
         <li>Chạm vào <b>số thứ tự dòng</b> để chọn dòng đó.</li>
+        <li><b>⋮ → Chia sẻ ghi chú</b>: gửi ghi chú cho người khác qua Zalo, Messenger... bằng link, file hoặc dạng chữ.
+          Người nhận bấm link là ghi chú được thêm vào Sổ Tính của họ (bản riêng, sửa không ảnh hưởng bản của anh/chị).</li>
         <li><b>Lưu</b> (hình đĩa) để lưu ngay. Có chấm nhỏ trên nút nghĩa là còn thay đổi chưa lưu; app cũng tự lưu.</li>
         <li><b>⚙</b> đổi kiểu số (1.000,5 hoặc 1,000.5), giao diện, ngôn ngữ (Tiếng Việt / English), chép hoặc xoá ghi chú.</li>
       </ul>
@@ -398,6 +401,8 @@
           hold <b>⌫</b> to clear the line, hold an arrow to jump to the line start / end.</li>
         <li><b>☰</b> lists your notes, <b>+</b> makes a new one. Tap the <b>note name</b> to rename it.</li>
         <li>Tap a <b>line number</b> to select that line.</li>
+        <li><b>⋮ → Share note</b>: send a note to someone via Zalo, Messenger... as a link, a file or plain text.
+          When they open the link, the note is added to their own Sổ Tính (their own copy; edits don't affect yours).</li>
         <li><b>Save</b> (disk icon) saves right away. A small dot on it means changes are waiting to be saved; the app also saves by itself.</li>
         <li><b>⚙</b> number format, theme, language, copy or delete the note.</li>
       </ul>
@@ -425,6 +430,28 @@
       <div class="dialog-actions">
         <button type="button" class="text-btn" id="rename-cancel">Huỷ</button>
         <button class="primary" value="ok">Lưu</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="share" class="share">
+    <form method="dialog">
+      <h2>Chia sẻ ghi chú</h2>
+      <p class="muted share-name" id="share-name"></p>
+      <button type="button" class="share-opt" data-how="link">
+        <span class="share-ico">🔗</span>
+        <span><b>Gửi link</b><small>Người nhận bấm vào link là ghi chú được thêm vào Sổ Tính của họ</small></span>
+      </button>
+      <button type="button" class="share-opt" data-how="file">
+        <span class="share-ico">📄</span>
+        <span><b>Gửi file</b><small>Hợp với ghi chú dài. Người nhận mở Sổ Tính → ⚙ → Khôi phục từ file</small></span>
+      </button>
+      <button type="button" class="share-opt" data-how="text">
+        <span class="share-ico">📝</span>
+        <span><b>Gửi dạng chữ</b><small>Kèm kết quả từng dòng và tổng, ai cũng đọc được, không cần app</small></span>
+      </button>
+      <div class="dialog-actions">
+        <button class="text-btn" value="cancel">Đóng</button>
       </div>
     </form>
   </dialog>

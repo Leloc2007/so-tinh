@@ -2,6 +2,7 @@ import { evaluate, formatNumber, FORMATS, LABEL_WORDS } from './calc.js';
 import { t, applyLang, getLang } from './i18n.js';
 import { loadState, saveState, requestPersist, storageWorks } from './storage.js';
 import { makeBackup, backupFileName, parseBackup, mergeBackup, isEmptyNote } from './backup.js';
+import { shareLink, decodeNote, codeFromHash, shareFileContent, shareFileName, MAX_LINK } from './share.js';
 import * as drive from './drive.js';
 
 // "__BUILD__" được GitHub Actions thay bằng mã commit khi đưa lên web.
@@ -769,6 +770,11 @@ restoreInput.addEventListener('change', async () => {
     toast(t('File này không phải bản sao lưu của Sổ Tính'), 'warn');
     return;
   }
+  if (backup.share && backup.notes.length === 1) {
+    if (dlg.open) dlg.close();
+    receiveNote(backup.notes[0]);
+    return;
+  }
   const msg = t('Khôi phục {count} ghi chú từ bản sao lưu ngày {date}?\n\nGhi chú đang có vẫn được giữ. Ghi chú trùng sẽ lấy bản sửa gần đây hơn.',
     { count: backup.notes.length, date: dateStr(backup.exportedAt || f.lastModified) });
   if (!await ask({ icon: '⤓', title: t('Khôi phục ghi chú?'), msg, ok: t('Khôi phục') })) return;
@@ -879,6 +885,94 @@ $('#btn-warning-how').addEventListener('click', () => {
   else ask({ icon: '!', alertOnly: true, danger: true, title: t('Dữ liệu có thể bị mất'), ok: t('Đã hiểu'), msg: t('Trình duyệt này không giữ được dữ liệu (thường do chế độ ẩn danh). Hãy tắt ẩn danh, mở link bằng Chrome/Safari, và nên cài Sổ Tính lên màn hình chính.') });
 });
 updateBanner();
+function noteAsText() {
+  const lines = editor.value.split('\n').map((ln, i) => {
+    const l = lastLines[i];
+    return l && l.value !== null && l.kind !== 'error' ? `${ln}  → ${formatNumber(l.value, fmt())}` : ln;
+  });
+  return [noteTitle(current()), '', ...lines, '', t('Tổng:') + ' ' + $('#grand-value').textContent].join('\n');
+}
+
+// ---------- Chia sẻ ghi chú giữa người dùng ----------
+const shareDlg = $('#share');
+function openShare() {
+  current().text = editor.value;
+  if (isEmptyNote(current())) { toast(t('Ghi chú đang trống, chưa có gì để chia sẻ'), 'warn'); return; }
+  $('#share-name').textContent = noteTitle(current());
+  shareDlg.showModal();
+}
+async function sendShare(data, fallbackCopy) {
+  if (navigator.share && (!data.files || navigator.canShare?.(data))) {
+    try { await navigator.share(data); return true; } catch (e) { if (e.name === 'AbortError') return true; }
+  }
+  if (fallbackCopy) { await copy(fallbackCopy); return true; }
+  return false;
+}
+async function shareAsFile(n) {
+  const name = shareFileName(noteTitle(n));
+  const file = new File([shareFileContent(n)], name, { type: 'text/plain' });
+  if (await sendShare({ files: [file], title: noteTitle(n) })) return;
+  const url = URL.createObjectURL(file);
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast(t('Đã tải file về máy (thư mục Download). Gửi file đó cho người nhận'), 'ok');
+}
+shareDlg.addEventListener('click', async (e) => {
+  if (e.target === shareDlg) { shareDlg.close(); return; }
+  const how = e.target.closest('[data-how]')?.dataset.how;
+  if (!how) return;
+  const n = current();
+  shareDlg.close();
+  if (how === 'text') { await sendShare({ text: noteAsText() }, noteAsText()); return; }
+  if (how === 'file') { await shareAsFile(n); return; }
+  const link = await shareLink({ name: noteTitle(n), text: n.text }, location.origin + location.pathname);
+  if (link.length > MAX_LINK) {
+    toast(t('Ghi chú dài quá để gửi bằng link, chuyển sang gửi file'), 'warn');
+    await shareAsFile(n);
+    return;
+  }
+  const msg = t('Gửi bạn ghi chú "{name}" trong Sổ Tính. Bấm link để thêm vào máy:', { name: noteTitle(n) });
+  await sendShare({ title: noteTitle(n), text: msg, url: link }, link);
+});
+
+/** Hỏi rồi thêm ghi chú người khác gửi thành một ghi chú mới */
+let receiving = false;
+async function receiveNote({ name = '', text = '' }) {
+  if (receiving) return;
+  receiving = true;
+  try {
+    current().text = editor.value;
+    const title = (name || '').trim() || text.split('\n').find((l) => l.trim())?.trim() || t('Ghi chú trống');
+    const same = state.notes.find((x) => x.text === text && (x.name || '') === (name || ''));
+    if (same) { openNote(same.id); toast(t('Ghi chú này đã có trong máy'), 'ok'); return; }
+    const lines = text.split('\n');
+    const preview = lines.slice(0, 5).join('\n') + (lines.length > 5 ? '\n…' : '');
+    let msg = t('"{name}" · {count} dòng', { name: title, count: lines.length }) + '\n\n' + preview;
+    if (isInApp) msg += '\n\n' + t('Anh/chị đang mở trong Zalo/Facebook: ghi chú chỉ lưu trong trình duyệt của Zalo/Facebook. Nên bấm ⋯ → Mở bằng trình duyệt rồi mở lại link.');
+    if (!await ask({ icon: '📥', title: t('Nhận ghi chú được chia sẻ'), msg, ok: t('Thêm vào Sổ Tính') })) return;
+    const n = newNote(text);
+    if (name.trim()) n.name = name.trim();
+    state.notes.push(n);
+    openNote(n.id);
+    writeNow();
+    toast(t('Đã thêm ghi chú "{name}"', { name: title }), 'ok');
+  } finally {
+    receiving = false;
+  }
+}
+async function checkShareLink() {
+  const code = codeFromHash(location.hash);
+  if (!code) return;
+  history.replaceState(null, '', location.pathname + location.search); // xoá mã khỏi địa chỉ
+  try {
+    await receiveNote(await decodeNote(code));
+  } catch (e) {
+    toast(e.message === 'old-browser' ? t('Trình duyệt này cũ quá, chưa mở được link chia sẻ') : t('Link chia sẻ bị hỏng hoặc thiếu'), 'warn');
+  }
+}
+window.addEventListener('hashchange', checkShareLink);
+
 function exportNote() {
   const lines = editor.value.split('\n').map((ln, i) => {
     const l = lastLines[i];
@@ -917,7 +1011,8 @@ document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !e.target.
 menu.addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
   closeMenu();
-  if (act === 'rename') openRename();
+  if (act === 'share') openShare();
+  else if (act === 'rename') openRename();
   else if (act === 'export') exportNote();
   else if (act === 'clear') clearLines();
   else if (act === 'help') openHelp();
@@ -1047,8 +1142,10 @@ writeNow();
 requestPersist();
 showDriveStatus(); // bật đồng bộ Drive thì hiện dải "Chạm để đồng bộ"
 if (driveOn()) { drive.preload(); doSync(); } // còn đăng nhập thì đồng bộ ngay khi mở app
+const hasShare = !!codeFromHash(location.hash);
 if (firstRun) {
   state.settings.seenHelp = true;
   writeNow();
-  requestAnimationFrame(openHelp);
+  if (!hasShare) requestAnimationFrame(openHelp); // người mới mở link chia sẻ: hỏi nhận ghi chú trước
 }
+if (hasShare) requestAnimationFrame(checkShareLink);
