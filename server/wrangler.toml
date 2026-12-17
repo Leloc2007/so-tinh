@@ -1,0 +1,12 @@
+# Máy chủ gia hạn đăng nhập Google cho Sổ Tính (Cloudflare Workers). Xem README mục "Máy chủ gia hạn đăng nhập".
+name = "so-tinh-auth"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+[vars]
+GOOGLE_CLIENT_ID = "379924583681-840htqjrgmskp8mid76b893dubbtrh50.apps.googleusercontent.com"
+ALLOWED_ORIGIN = "https://leloc2007.github.io"
+
+# GOOGLE_CLIENT_SECRET là mã bí mật: KHÔNG ghi vào đây, chỉ đặt bằng
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET

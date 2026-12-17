@@ -56,6 +56,25 @@ Tính năng tự đồng bộ cần một **OAuth Client ID** của Google. Khi 
 
 Quyền `drive.file` chỉ cho app đọc/ghi file do chính app tạo (`SoTinh-dongbo.json`), không thấy file khác trong Drive.
 
+### Máy chủ gia hạn đăng nhập
+
+Mã truy cập của Google chỉ có hạn 1 giờ. `server/worker.js` là một Cloudflare Worker nhỏ giúp app tự xin mã mới,
+để người dùng chỉ đăng nhập một lần. Worker không lưu gì: khoá gia hạn được mã hoá và nằm trên máy người dùng.
+Ghi chú vẫn đi thẳng lên Google Drive.
+
+```
+cd server
+npx wrangler@4 login
+npx wrangler@4 deploy
+npx wrangler@4 secret put GOOGLE_CLIENT_SECRET
+```
+
+- `GOOGLE_CLIENT_SECRET` lấy ở Google Cloud → **Google Auth Platform → Clients** → đúng client của Sổ Tính.
+  Đây là mã bí mật: không ghi vào code, không commit. Đổi mã này thì mọi người phải đăng nhập lại một lần.
+- Dán địa chỉ Worker (`https://so-tinh-auth.<tên>.workers.dev`) vào `AUTH_SERVER` trong `config.js`.
+  Để trống thì app quay về cách cũ: hết 1 giờ phải chạm đăng nhập lại.
+- App trên Google phải ở trạng thái **In production**. Ở trạng thái **Testing**, khoá gia hạn chỉ sống 7 ngày.
+
 ## Ghi chú sửa chung (kiểu Google Sheet)
 
 Menu ⋮ → **Chia sẻ ghi chú** → **Sửa chung**: nhập Gmail người nhận, chọn Chỉ đọc hoặc Chỉnh sửa.
@@ -75,4 +94,4 @@ người nhận tự chọn file trong khung Google Picker):
 4. **Google Auth Platform → Audience**: nếu app đang ở chế độ **Testing**, người nhận phải có trong **Test users**;
    bấm **Publish app** để ai có Gmail cũng đăng nhập được (quyền `drive.file` không cần Google duyệt).
 
-Mã đăng nhập Google có hạn 1 giờ: hết hạn thì dải "👥 Ghi chú chung đang tạm dừng" hiện nút **Kết nối**.
+Khi đăng nhập Google hết hiệu lực (hoặc mỗi giờ nếu không dùng máy chủ gia hạn) thì dải "👥 Ghi chú chung đang tạm dừng" hiện nút **Kết nối**.

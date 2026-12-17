@@ -10,7 +10,7 @@
 //   base/baseName: bản chung lần trước máy này thấy; ver: số phiên bản file trên Drive.
 
 import { GOOGLE_API_KEY, GOOGLE_CLIENT_ID } from './config.js';
-import { api, getToken } from './drive.js';
+import { api, freshToken } from './drive.js';
 import { merge3 } from './merge3.js';
 
 const API = 'https://www.googleapis.com/drive/v3';
@@ -156,13 +156,14 @@ export const preloadPicker = () => loadPicker().catch(() => {});
  */
 export async function pick(fileId, title) {
   await loadPicker();
+  const token = await freshToken();
   const P = window.google.picker;
   return new Promise((resolve) => {
     const view = new P.DocsView(P.ViewId.DOCS).setFileIds(fileId).setMode(P.DocsViewMode.LIST).setIncludeFolders(false);
     const b = new P.PickerBuilder()
       .addView(view)
       .enableFeature(P.Feature.NAV_HIDDEN)
-      .setOAuthToken(getToken())
+      .setOAuthToken(token)
       .setAppId(APP_ID)
       .setOrigin(location.protocol + '//' + location.host)
       .setTitle(title || '')

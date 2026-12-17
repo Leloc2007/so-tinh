@@ -698,6 +698,7 @@ $('#btn-drive-off').addEventListener('click', async () => {
 });
 editor.addEventListener('input', scheduleSync);
 editor.addEventListener('input', () => queueLive(1200));
+window.addEventListener('online', () => doSync({ quiet: false })); // có mạng lại thì đồng bộ tiếp
 document.addEventListener('visibilitychange', () => {
   if (!driveOn()) return;
   if (document.visibilityState === 'visible') doSync({ quiet: false }); // lấy thay đổi từ máy khác

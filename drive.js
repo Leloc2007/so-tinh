@@ -1,13 +1,13 @@
 // Đồng bộ ghi chú với Google Drive của người dùng.
 //
-// - Đăng nhập bằng Google Identity Services (chạy hoàn toàn trên trình duyệt, không cần máy chủ).
+// - Đăng nhập bằng Google Identity Services.
 // - Quyền "drive.file": app chỉ thấy file do chính app tạo, không đọc được file khác trong Drive.
 // - Dữ liệu nằm trong 1 file SoTinh-dongbo.json ở Drive (người dùng nhìn thấy, tải về được).
-// - Mã đăng nhập có hạn 1 giờ, được nhớ trên máy để mở lại app trong giờ đó không phải đăng nhập.
-//   Hết hạn thì người dùng chạm "Đồng bộ" một lần; Google nhớ tài khoản nên cửa sổ tự đóng
-//   (Google không cho web tự lấy mã mới mà không có thao tác của người dùng).
+// - Mã truy cập của Google có hạn 1 giờ. Có máy chủ gia hạn (AUTH_SERVER, xem server/worker.js) thì app
+//   tự xin mã mới, người dùng chỉ đăng nhập một lần. Ghi chú không đi qua máy chủ này.
+// - Không có máy chủ (AUTH_SERVER trống) thì hết giờ người dùng chạm "Đồng bộ" một lần.
 
-import { GOOGLE_CLIENT_ID } from './config.js';
+import { AUTH_SERVER, GOOGLE_CLIENT_ID } from './config.js';
 import { makeBackup, mergeSync, sameContent } from './backup.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -15,20 +15,23 @@ const FILE_NAME = 'SoTinh-dongbo.json';
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 
-const KEY = 'sotinh.drive'; // { token, exp, email }
+const KEY = 'sotinh.drive'; // { token, exp, email, key }
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
 let token = saved.token || null;
 let tokenExp = saved.exp || 0;
 let email = saved.email || '';
+let key = (AUTH_SERVER && saved.key) || null; // khoá gia hạn, đã được máy chủ mã hoá
 let fileId = null;
-const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({ token, exp: tokenExp, email })); } catch {} };
-const forget = () => { token = null; tokenExp = 0; try { localStorage.removeItem(KEY); } catch {} };
+const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({ token, exp: tokenExp, email, key })); } catch {} };
+// Hết đăng nhập: bỏ mã, chỉ giữ email để lần sau Google chọn sẵn đúng tài khoản
+const forget = () => { token = null; tokenExp = 0; key = null; remember(); };
 let gisPromise = null;
 
 export const driveConfigured = () => !!GOOGLE_CLIENT_ID;
-export const getToken = () => token;
-export const hasToken = () => !!token && Date.now() < tokenExp - 60_000;
+const tokenValid = () => !!token && Date.now() < tokenExp - 60_000;
+/** Đang đăng nhập: mã còn hạn, hoặc tự gia hạn được (xem freshToken) */
+export const hasToken = () => tokenValid() || !!key;
 
 /** Email tài khoản Google đang đồng bộ (rỗng nếu chưa biết) */
 export const account = () => email;
@@ -57,33 +60,91 @@ export function signIn(firstTime = false) {
   // Safari (iPhone) chỉ cho mở cửa sổ đăng nhập nếu gọi ngay trong lúc chạm, không được qua await.
   // Nên khi thư viện Google đã tải sẵn thì mở cửa sổ ngay lập tức.
   const ready = window.google?.accounts?.oauth2 ? requestToken(firstTime) : loadGis().then(() => requestToken(firstTime));
-  return ready.then(fetchEmail);
+  return ready.then(() => { fileId = null; return fetchEmail(true); }); // có thể vừa đổi sang tài khoản khác
 }
 
 function requestToken(firstTime) {
+  const g = window.google.accounts.oauth2;
   return new Promise((resolve, reject) => {
-    const client = window.google.accounts.oauth2.initTokenClient({
+    const common = {
       client_id: GOOGLE_CLIENT_ID,
       scope: SCOPE,
-      callback: (r) => {
-        if (r.error || !r.access_token) return reject(new Error(r.error || 'denied'));
-        if (!window.google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return reject(new Error('denied'));
-        token = r.access_token;
-        tokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
-        remember();
-        resolve();
-      },
       // Gợi ý đúng tài khoản lần trước, để Google không hỏi chọn tài khoản nữa
       login_hint: email || undefined,
       error_callback: (e) => reject(new Error(e?.type === 'popup_closed' ? 'cancelled' : e?.type || 'popup')),
-    });
-    client.requestAccessToken({ prompt: firstTime ? 'consent' : '' });
+    };
+    if (AUTH_SERVER) {
+      // Có máy chủ gia hạn: lấy mã một lần, nhờ máy chủ đổi lấy mã truy cập kèm khoá gia hạn
+      g.initCodeClient({
+        ...common,
+        ux_mode: 'popup',
+        callback: (r) => {
+          if (r.error || !r.code) return reject(new Error(r.error || 'denied'));
+          askServer('/token', { code: r.code }).then((d) => {
+            if (!String(d.scope || '').split(' ').includes(SCOPE)) throw new Error('denied');
+            key = d.key || null;
+            setToken(d);
+          }).then(resolve, reject);
+        },
+      }).requestCode();
+      return;
+    }
+    g.initTokenClient({
+      ...common,
+      callback: (r) => {
+        if (r.error || !r.access_token) return reject(new Error(r.error || 'denied'));
+        if (!g.hasGrantedAllScopes(r, SCOPE)) return reject(new Error('denied'));
+        setToken(r);
+        resolve();
+      },
+    }).requestAccessToken({ prompt: firstTime ? 'consent' : '' });
   });
 }
 
+function setToken(r) {
+  token = r.access_token;
+  tokenExp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+  remember();
+}
+
+// Gọi máy chủ gia hạn. Lỗi: 'offline' (mất mạng, máy chủ bận — thử lại sau được), 'auth' (phải đăng nhập lại)
+async function askServer(path, body) {
+  let res;
+  try {
+    res = await fetch(AUTH_SERVER + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch { throw new Error('offline'); }
+  if (res.status === 401) throw new Error('auth');
+  if (!res.ok) throw new Error('offline');
+  return res.json();
+}
+
+// Mã truy cập hết hạn thì tự xin mã mới bằng khoá gia hạn, người dùng không phải làm gì.
+// Nhiều nơi cùng cần một lúc thì chỉ xin một lần.
+let renewing = null;
+function renew() {
+  const k = key;
+  renewing ??= askServer('/refresh', { key: k })
+    .then((d) => {
+      if (key !== k) throw new Error('auth'); // vừa tắt đồng bộ trong lúc chờ
+      setToken(d);
+    })
+    .catch((e) => { if (e.message === 'auth' && key === k) forget(); throw e; })
+    .finally(() => { renewing = null; });
+  return renewing;
+}
+
+/** Mã truy cập còn hạn (tự gia hạn nếu cần). Báo lỗi 'auth' nếu phải đăng nhập lại. */
+export async function freshToken() {
+  if (!tokenValid()) {
+    if (!key) throw new Error('auth');
+    await renew();
+  }
+  return token;
+}
+
 // Nhớ email tài khoản: để hiện trong Cài đặt, và để lần sau Google tự chọn đúng tài khoản
-async function fetchEmail() {
-  if (email || !token) return;
+async function fetchEmail(again = false) {
+  if ((email && !again) || !hasToken()) return;
   try {
     const r = await api(`${API}/about?fields=user(emailAddress)`);
     email = (await r.json()).user?.emailAddress || '';
@@ -92,15 +153,19 @@ async function fetchEmail() {
 }
 
 export function signOut() {
-  if (token && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(token, () => {});
+  // Chỉ quên trên máy này. Không gọi revoke: lệnh đó gỡ quyền của cả tài khoản, làm các máy khác mất đồng bộ.
   forget();
   email = '';
   fileId = null;
+  try { localStorage.removeItem(KEY); } catch {}
 }
 
 /** Gọi Google API bằng mã đăng nhập hiện tại (dùng chung cho live.js) */
 export async function api(url, opts = {}) {
-  const res = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
+  const call = () => fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, ...(opts.headers || {}) } });
+  if (!tokenValid() && key) await freshToken();
+  let res = await call();
+  if (res.status === 401 && key) { tokenExp = 0; await freshToken(); res = await call(); } // mã bị huỷ sớm: gia hạn rồi thử lại
   if (res.status === 401) { forget(); throw new Error('auth'); }
   if (!res.ok) throw new Error('http-' + res.status);
   return res;
@@ -152,7 +217,7 @@ async function update(id, content, keepalive = false) {
  * Nếu máy khác vừa sửa, lần đồng bộ sau của máy đó sẽ gộp lại, không mất ghi chú.
  */
 export function pushOnExit(state) {
-  if (!hasToken() || !fileId) return;
+  if (!tokenValid() || !fileId) return; // lúc thoát không kịp chờ gia hạn
   update(fileId, JSON.stringify(makeBackup(state)), true).catch(() => {});
 }
 
