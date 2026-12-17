@@ -102,18 +102,19 @@ if (state) {
 let saveTimer;
 function save(now = false) {
   clearTimeout(saveTimer);
-  saveBtn()?.classList.add('is-dirty');
   if (now) return writeNow();
   saveTimer = setTimeout(writeNow, 250);
   return true;
 }
+let saveFailed = false;
 function writeNow() {
   clearTimeout(saveTimer);
   const ok = saveState(state);
-  if (ok) saveBtn()?.classList.remove('is-dirty');
+  // App tự lưu nên chỉ báo khi lưu hỏng (báo một lần, không lặp theo từng phím gõ)
+  if (!ok && !saveFailed) toast(t('Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn'), null, 'warn');
+  saveFailed = !ok;
   return ok;
 }
-const saveBtn = () => document.getElementById('btn-save');
 const current = () => state.notes.find((n) => n.id === state.currentId);
 const fmt = () => state.settings.format;
 
@@ -1388,18 +1389,13 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', () => save(true));
 window.addEventListener('blur', () => save(true));
 
-// ---------- Nút Lưu ----------
-$('#btn-save').addEventListener('click', () => {
-  const n = current();
-  n.text = editor.value;
-  const ok = writeNow();
-  const b = saveBtn();
-  b.classList.remove('saved'); void b.offsetWidth; b.classList.add('saved');
-  toast(ok ? t('Đã lưu') : t('Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn'));
-});
-// Ctrl+S / Cmd+S trên máy tính
+// App tự lưu nên không có nút Lưu. Ctrl+S / Cmd+S trên máy tính: lưu ngay (và chặn hộp "Lưu trang" của trình duyệt)
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); $('#btn-save').click(); }
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+  e.preventDefault();
+  current().text = editor.value;
+  saveFailed = false; // người dùng chủ động lưu thì luôn báo lại nếu hỏng
+  if (writeNow()) toast(t('Đã lưu'), 'ok');
 });
 
 // ---------- Ngôn ngữ ----------
